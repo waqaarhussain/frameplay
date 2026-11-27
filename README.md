@@ -1,2 +1,56 @@
-# ios-media-player
-Stillframe media player and iPhone PWA playback test.
+# Stillframe
+
+Stillframe is an iPhone-first media player. This repository contains its installable web playback test. Open the hosted app in Safari, then use Share → Add to Home Screen.
+
+## Playback
+
+Home includes Apple's Advanced HLS trailer in two modes.
+
+- Fixed UHD selects the highest peak-bandwidth Dolby Vision Profile 5 variant in Apple’s supplied master. It advertises 3840 × 2160, 23.976 fps, 37,409,767 bits/s peak bandwidth and Dolby Digital Plus with Atmos (JOC).
+- Adaptive uses the original Apple master and lets Safari select renditions automatically.
+
+Video bitstream, HDR rendering and Atmos output are separate checks. The player displays browser-reported video dimensions. Verify HDR and Atmos with the device and playback chain. Sample video and preview frames are sourced from [Apple's developer playback example](https://developer.apple.com/streaming/examples/advanced-stream-dv-atmos.html).
+
+The player has a seek bar and timestamp previews, subtitle and available audio track selection, SRT and WebVTT file support, fullscreen and selectable speed. Double-tap either half of the picture to skip back or forward. Swipe across the picture to scrub. Settings adjust skip intervals and enable or disable gestures, seek previews and resume. Apple's sample has frame thumbnails. Personal media shows supplied artwork and the target timestamp.
+
+## Connect a library
+
+Use **Add media** for an HTTPS HLS/MP4 URL or a device file. Device files are available until the page is closed. The browser saves links, posters, catalogue records, settings and progress in local storage. Imported artwork is supplied by the catalogue. Media files are streamed by the device from the origin.
+
+For a VPS behind FRP, use an HTTPS endpoint reachable by your iPhone. Expose only the intended paths using your existing access controls or signed URLs. For MP4 seeking, the endpoint should support HTTP byte ranges. HLS variants, segments and subtitle playlists must be reachable too. Verify the source supports the browser access you choose before connecting it.
+
+For batch import, host a JSON catalogue and add its direct HTTPS URL in **Sources**. Cross-origin catalogue JSON and remote subtitle files require CORS for the PWA origin. URLs in a catalogue can be relative to the catalogue file. Use explicit stable IDs if your video URLs are signed or rotate.
+
+~~~json
+{
+  "name": "VPS library",
+  "items": [
+    {
+      "id": "my-film",
+      "title": "My film",
+      "kind": "movie",
+      "year": 2026,
+      "url": "video/my-film.mp4",
+      "poster": "art/my-film.jpg",
+      "backdrop": "art/my-film-wide.jpg",
+      "subtitle": "video/my-film.en.vtt",
+      "description": "Optional description"
+    },
+    {
+      "id": "example-s01e01",
+      "title": "Pilot",
+      "kind": "episode",
+      "series": "My show",
+      "season": 1,
+      "episode": 1,
+      "url": "video/pilot.m3u8"
+    }
+  ]
+}
+~~~
+
+## Scope
+
+The web player relies on Safari's media playback support. Raw FTP, SFTP and SMB, broad MKV support, automated folder scanning and metadata lookup, and support for a specific Dolby Vision profile or Atmos audio format in a native engine require separate implementation and physical device testing. TestFlight distribution is a later stage.
+
+For local development, serve the static files from the repository with any static server. On localhost, use the samples over their supplied HTTPS URLs and HTTPS library sources.
