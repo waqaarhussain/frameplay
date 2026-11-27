@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111412">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="referrer" content="no-referrer">
+<title>Stillframe · Media Player</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#home"><span class="mark" aria-hidden="true">▶</span>Stillframe</a>
+  <nav aria-label="Library sections">
+    <a href="#home">Home</a><a href="#movies">Movies</a><a href="#shows">TV</a><a href="#sources">Sources</a>
+  </nav>
+  <div class="top-actions"><button class="quiet" id="settings-open" aria-label="Settings" title="Settings">⚙</button><button class="accent" id="add">+ Add media</button></div>
+</header>
+<main id="main"></main>
+<dialog id="editor">
+  <form id="media-form">
+    <div class="dialog-head"><h2 id="editor-title">Add media</h2><button type="button" class="quiet" data-close="editor" aria-label="Close">✕</button></div>
+    <label>Title<input name="title" required maxlength="200"></label>
+    <label>Video URL<input name="url" type="url" placeholder="https://server.example/movie.mp4"></label>
+    <label>Or open from Files<input name="file" type="file" accept="video/*,.mov,.m4v,.mkv"></label>
+    <p class="muted compact">Local files are available during this session.</p>
+    <div class="split"><label>Type<select name="kind"><option value="movie">Movie</option><option value="episode">TV episode</option></select></label><label>Year<input name="year" inputmode="numeric" maxlength="4" pattern="[0-9]{4}"></label></div>
+    <div id="episode-fields" hidden>
+      <label>Series<input name="series" maxlength="200"></label>
+      <div class="split"><label>Season<input name="season" type="number" min="0" max="999"></label><label>Episode<input name="episode" type="number" min="1" max="9999"></label></div>
+    </div>
+    <label>Poster URL<input name="poster" type="url"></label>
+    <label>Backdrop URL<input name="backdrop" type="url"></label>
+    <label>Subtitle URL (.vtt or .srt)<input name="subtitle" type="url"></label>
+    <label>Description<textarea name="description" rows="2" maxlength="1500"></textarea></label>
+    <p id="editor-error" class="error" role="alert" hidden></p>
+    <div class="actions"><button type="button" class="quiet danger" id="remove" hidden>Remove</button><button type="submit" class="accent">Save to library</button></div>
+  </form>
+</dialog>
+<dialog id="player">
+  <div class="dialog-head"><div><p class="eyebrow">Now playing</p><h2 id="player-title"></h2></div><button class="quiet" data-close="player" aria-label="Close player">✕</button></div>
+  <div class="screen"><video id="video" playsinline preload="metadata"></video><div id="gesture-note" aria-live="polite"></div></div>
+  <div id="timeline">
+    <div id="preview" hidden><div id="preview-image"></div><output id="preview-time"></output></div>
+    <label class="sr-only" for="seek">Seek</label><input type="range" id="seek" min="0" max="1" value="0" step="0.1" disabled>
+    <div class="times"><output id="clock">0:00</output><output id="duration">0:00</output></div>
+  </div>
+  <div class="transport" aria-label="Playback controls">
+    <button id="toggle" aria-label="Play">▶</button><button id="back" aria-label="Rewind">↶ 15s</button><button id="forward" aria-label="Fast forward">30s ↷</button>
+    <label class="control">Speed <select id="speed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+    <label class="file-button">Load subtitles<input id="subtitle-file" type="file" accept=".srt,.vtt,text/vtt"></label>
+    <button id="track-toggle" aria-label="Subtitles and audio" title="Subtitles and audio">CC</button>
+    <button id="fullscreen" aria-label="Full screen" title="Full screen">⛶</button>
+    <button id="next-episode" hidden>Next episode</button>
+  </div>
+  <div id="tracks" class="split" hidden><label>Subtitles<select id="captions"></select></label><label id="audio-wrap" hidden>Audio<select id="audio"></select></label></div><p id="player-status" class="muted" role="status"></p>
+</dialog>
+<dialog id="settings">
+  <div class="dialog-head"><h2>Settings</h2><button class="quiet" data-close="settings" aria-label="Close">✕</button></div>
+  <label>Rewind interval<select id="rewind-setting"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option></select></label>
+  <label>Fast forward interval<select id="forward-setting"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
+  <label class="check"><input type="checkbox" id="gestures-setting"> Double-tap and swipe gestures</label>
+  <label class="check"><input type="checkbox" id="resume-setting"> Resume where I left off</label>
+  <label class="check"><input type="checkbox" id="thumb-setting"> Show seek previews</label>
+  <p class="muted">Settings and watch progress are stored on this device.</p>
+</dialog>
+<template id="card">
+  <article class="card"><button class="poster" type="button"><span class="monogram"></span><img alt="" loading="lazy" hidden><span class="card-play" aria-hidden="true">▶</span><span class="progress" hidden><span></span></span></button><div class="card-bottom"><div><h3></h3><p class="muted"></p></div><button type="button" class="quiet edit">⋯</button></div></article>
+</template>
+</body>
+</html>
