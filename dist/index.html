@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111412">
+<meta name="theme-color" content="#101114">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="referrer" content="no-referrer">
-<title>Stillframe · Media Player</title>
+<title>FramePlay · Media Player</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
@@ -14,11 +14,11 @@
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="#home"><span class="mark" aria-hidden="true">▶</span>Stillframe</a>
+  <a class="brand" href="#home"><span class="mark" aria-hidden="true">▶</span>FramePlay</a>
   <nav aria-label="Library sections">
-    <a href="#home">Home</a><a href="#movies">Movies</a><a href="#shows">TV</a><a href="#sources">Sources</a>
+    <a href="#home">Home</a><a href="#movies">Movies</a><a href="#shows">TV Shows</a><a href="#sources">Sources</a>
   </nav>
-  <div class="top-actions"><button class="quiet" id="settings-open" aria-label="Settings" title="Settings">⚙</button><button class="accent" id="add">+ Add media</button></div>
+  <div class="top-actions"><button class="quiet" id="search-open" aria-label="Search library" title="Search library"></button><button class="quiet" id="settings-open" aria-label="Settings" title="Settings">⚙</button><button class="accent" id="add">+ Add media</button></div>
 </header>
 <main id="main"></main>
 <dialog id="editor">
@@ -67,6 +67,12 @@
   <label class="check"><input type="checkbox" id="resume-setting"> Resume where I left off</label>
   <label class="check"><input type="checkbox" id="thumb-setting"> Show seek previews</label>
   <p class="muted">Settings and watch progress are stored on this device.</p>
+</dialog>
+<dialog id="details">
+  <div class="dialog-head"><h2 id="details-title"></h2><button class="quiet" data-close="details" aria-label="Close details">✕</button></div>
+  <img id="details-art" alt="" hidden>
+  <p id="details-facts" class="muted"></p><p id="details-description"></p>
+  <div class="actions"><button id="details-play" class="accent">Play</button></div>
 </dialog>
 <template id="card">
   <article class="card"><button class="poster" type="button"><span class="monogram"></span><img alt="" loading="lazy" hidden><span class="card-play" aria-hidden="true">▶</span><span class="progress" hidden><span></span></span></button><div class="card-bottom"><div><h3></h3><p class="muted"></p></div><button type="button" class="quiet edit">⋯</button></div></article>

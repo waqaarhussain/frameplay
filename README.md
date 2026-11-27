@@ -1,6 +1,6 @@
-# Stillframe
+# FramePlay
 
-Stillframe is an iPhone-first media player. This repository contains its installable web playback test. Open the hosted app in Safari, then use Share → Add to Home Screen.
+FramePlay is an iPhone-first media player. This repository contains its installable web playback test. Open the hosted app in Safari, then use Share → Add to Home Screen.
 
 ## Playback
 

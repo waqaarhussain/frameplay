@@ -10,13 +10,13 @@ const defaults = { rewind: 15, forward: 30, gestures: true, resume: true, thumb:
 const settings = { ...defaults, ...get('settings', {}) };
 const art = new URL('sample-art.jpg', location.href).href;
 const samples = [
-  { id: 'dolby-2160', title: 'Apple UHD · Dolby Vision', url: new URL('apple-dolby-2160.m3u8', location.href).href,
-    poster: art, backdrop: art, kind: 'sample', label: 'Fixed 4K · Dolby Vision 5 · Atmos',
-    description: 'Apple’s highest-bandwidth Dolby Vision rendition from its advanced trailer sample. Try scrubbing, double-tap skipping and subtitle tracks.' },
-  { id: 'dolby-auto', title: 'Apple UHD · Adaptive', kind: 'sample', poster: art, backdrop: art,
+  { id: 'dolby-2160', title: 'Dolby Vision showcase', url: new URL('apple-dolby-2160.m3u8', location.href).href,
+    poster: art, backdrop: art, kind: 'sample', label: '4K UHD · Dolby Vision · Atmos',
+    description: 'Experience Apple’s cinema trailer in 4K Dolby Vision, with Dolby Atmos audio and multilingual subtitles.' },
+  { id: 'dolby-auto', title: 'Apple cinema trailer', kind: 'sample', poster: art, backdrop: art,
     url: 'https://devstreaming-cdn.apple.com/videos/streaming/examples/adv_dv_atmos/main.m3u8',
     label: 'Adaptive HLS · up to 4K', description: 'Apple’s original master playlist lets the device choose the best available video and audio rendition.' },
-  { id: 'mp4-sample', title: 'Flower · MP4', kind: 'sample', label: 'MP4 · H.264',
+  { id: 'mp4-sample', title: 'Flowers', kind: 'sample', label: 'MP4 · H.264',
     url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
     description: 'A short test clip for browsers without native HLS playback.' }
 ];
@@ -68,6 +68,19 @@ function shelf(title, items, empty) {
   const section = element('section', '', 'shelf');
   const heading = element('div', '', 'shelf-heading');
   heading.append(element('h2', title));
+  if (items.length > 1) {
+    const controls = element('div', '', 'row-controls');
+    for (const [name, direction] of [['left', -1], ['right', 1]]) {
+      const control = button('', () => {
+        const grid = section.querySelector('.grid');
+        grid.scrollBy({ left: direction * grid.clientWidth * 0.8, behavior: 'smooth' });
+      }, 'quiet row-scroll');
+      control.setAttribute('aria-label', (direction < 0 ? 'Previous' : 'Next') + ' ' + title);
+      control.append(icon(name));
+      controls.append(control);
+    }
+    heading.append(controls);
+  }
   section.append(heading);
   if (!items.length) {
     section.append(element('p', empty, 'empty'));
@@ -99,6 +112,11 @@ function shelf(title, items, empty) {
     edit.hidden = Boolean(item.source || item.kind === 'sample');
     edit.setAttribute('aria-label', 'Edit ' + item.title);
     edit.onclick = () => openEditor(item);
+    card.querySelector('.card-play').replaceChildren(icon('play'));
+    const title = card.querySelector('h3');
+    const detailsButton = button(item.title, () => showDetails(item), 'title-button');
+    title.replaceChildren(detailsButton);
+    edit.replaceChildren(icon('more'));
     grid.append(card);
   }
   section.append(grid);
@@ -133,10 +151,15 @@ function render() {
     hero.append(backdrop);
   }
   const copy = element('div', '', 'hero-copy');
-  copy.append(element('p', recent.length ? 'Continue Watching' : 'Playback test', 'eyebrow'),
-    element('h1', featured.title), element('p', featured.description || metadata(featured)),
-    button(recent.length && settings.resume ? '▶ Resume playback' : '▶ Play sample', () => play(featured), 'accent'));
-  if (recent.length && !settings.resume) copy.lastElementChild.textContent = '▶ Play';
+  copy.append(element('p', recent.length ? 'Continue watching' : 'Featured', 'eyebrow'),
+    element('h1', featured.title), element('p', metadata(featured), 'hero-facts'), element('p', featured.description || '', 'hero-description'),
+    button(recent.length && settings.resume ? 'Resume' : 'Play', () => play(featured), 'accent'));
+  if (recent.length && !settings.resume) copy.lastElementChild.textContent = 'Play';
+  const heroActions = element('div', '', 'hero-actions');
+  const playButton = copy.lastElementChild;
+  playButton.prepend(icon('play'));
+  heroActions.append(playButton, button('Details', () => showDetails(featured), 'quiet'));
+  copy.append(heroActions);
   hero.append(copy);
   main.append(hero);
   if (recent.length) main.append(shelf('Continue Watching', recent));
@@ -431,7 +454,7 @@ function updateTimeline(time = video.currentTime) {
 
 function updatePlayback() {
   const paused = video.paused || video.ended;
-  $('#toggle').textContent = paused ? '▶' : 'Ⅱ';
+  $('#toggle').replaceChildren(icon(paused ? 'play' : 'pause'));
   $('#toggle').setAttribute('aria-label', paused ? 'Play' : 'Pause');
 }
 
@@ -660,8 +683,8 @@ screen.ondblclick = event => {
 };
 
 function updateSettings() {
-  $('#back').textContent = '↶ ' + settings.rewind + 's';
-  $('#forward').textContent = settings.forward + 's ↷';
+  $('#back').replaceChildren(icon('rewind'), element('span', settings.rewind + 's'));
+  $('#forward').replaceChildren(icon('forward'), element('span', settings.forward + 's'));
 }
 for (const key of Object.keys(defaults)) {
   const input = $('#' + key + '-setting');
@@ -674,12 +697,82 @@ for (const key of Object.keys(defaults)) {
     render();
   };
 }
+decorateChrome();
 updateSettings();
 $('#settings-open').onclick = () => $('#settings').showModal();
 $('#add').onclick = () => openEditor();
 for (const control of document.querySelectorAll('[data-close]')) {
   control.onclick = () => document.getElementById(control.dataset.close).close();
 }
+$('#search-open').onclick = () => {
+  location.hash = 'movies';
+  render();
+  main.querySelector('input[type="search"]')?.focus();
+};
 addEventListener('hashchange', render);
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+function icon(name) {
+  const paths = {
+    play: 'M8 5v14l11-7z',
+    pause: 'M8 5v14M16 5v14',
+    home: 'm3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
+    movies: 'M4 3h16v18H4zM8 3v18M16 3v18M4 8h4M4 16h4M16 8h4M16 16h4',
+    shows: 'M3 5h18v14H3zM8 22h8',
+    sources: 'M3 4h7l2 3h9v13H3z',
+    settings: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z',
+    search: 'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14m5 12 6 6',
+    plus: 'M12 5v14M5 12h14',
+    close: 'm6 6 12 12M6 18 18 6',
+    rewind: 'M3 9V3m0 6h6M3 9a9 9 0 1 1 0 6',
+    forward: 'M21 9V3m0 6h-6m6 0a9 9 0 1 0 0 6',
+    fullscreen: 'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5',
+    captions: 'M3 5h18v14H3zM10 9H7v6h3m7-6h-3v6h3',
+    left: 'm15 5-7 7 7 7',
+    right: 'm9 5 7 7-7 7',
+    more: 'M5 12h.01M12 12h.01M19 12h.01'
+  };
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('fill', name === 'play' ? 'currentColor' : 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.7');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  const path = document.createElementNS(svg.namespaceURI, 'path');
+  path.setAttribute('d', paths[name] || paths.play);
+  svg.append(path);
+  return svg;
+}
+
+function decorateChrome() {
+  $('.mark').replaceChildren(icon('play'));
+  const names = ['home', 'movies', 'shows', 'sources'];
+  document.querySelectorAll('nav a').forEach((link, index) => {
+    const label = element('span', link.textContent);
+    link.replaceChildren(icon(names[index]), label);
+  });
+  for (const [selector, name] of [
+    ['#settings-open', 'settings'], ['#search-open', 'search'],
+    ['#toggle', 'play'], ['#track-toggle', 'captions'], ['#fullscreen', 'fullscreen']
+  ]) $(selector).replaceChildren(icon(name));
+  $('#add').replaceChildren(icon('plus'), element('span', 'Add media'));
+  document.querySelectorAll('[data-close]').forEach(control => control.replaceChildren(icon('close')));
+}
+
+function showDetails(item) {
+  $('#details-title').textContent = item.title;
+  $('#details-facts').textContent = metadata(item);
+  $('#details-description').textContent = item.description || 'No description available.';
+  const image = $('#details-art');
+  image.hidden = !(item.backdrop || item.poster);
+  image.src = item.backdrop || item.poster || '';
+  image.onerror = () => { image.hidden = true; };
+  const control = $('#details-play');
+  control.replaceChildren(icon('play'), element('span', 'Play'));
+  control.onclick = () => { $('#details').close(); play(item); };
+  $('#details').showModal();
+}

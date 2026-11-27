@@ -1,4 +1,4 @@
-const cacheName = 'stillframe-app-1';
+const cacheName = 'frameplay-app-2';
 const appFiles = ['index.html', 'style.css', 'app.js', 'library.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'sample-art.jpg', 'seek.jpg'];
 self.addEventListener('install', event => {
@@ -6,7 +6,7 @@ self.addEventListener('install', event => {
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys
-    .filter(key => key.startsWith('stillframe-app-') && key !== cacheName)
+    .filter(key => (key.startsWith('stillframe-app-') || key.startsWith('frameplay-app-')) && key !== cacheName)
     .map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', event => {
