@@ -3,6 +3,7 @@ import CoreModels
 import Foundation
 import MetadataKit
 import XCTest
+@testable import AppShelliOS
 
 final class FramePlayMDBListTests: XCTestCase {
     func testExactIDLoadsOnlineArtworkWithoutSearchAndNormalizesScore() async {
@@ -62,6 +63,16 @@ final class FramePlayMDBListTests: XCTestCase {
             XCTAssertEqual(result.health, expected)
             XCTAssertTrue(result.enrichment.isEmpty)
         }
+    }
+
+    func testRatingsPreserveTheirOriginalScalesAndSkipNullScores() throws {
+        let data = Data(#"{"score":86,"ratings":[{"source":"imdb","value":8.1,"votes":673852},{"source":"letterboxd","value":4.2},{"source":"tmdb","value":null},{"source":"metacritic","value":87}]}"#.utf8)
+        let ratings = try FramePlayMDBListRatings.decode(data)
+        XCTAssertEqual(ratings.first(where: { $0.source == .imdb })?.scale, .outOfTen)
+        XCTAssertEqual(ratings.first(where: { $0.source == .imdb })?.ratingCount, 673852)
+        XCTAssertEqual(ratings.first(where: { $0.source == .letterboxd })?.scale, .outOfFive)
+        XCTAssertFalse(ratings.contains(where: { $0.source == .tmdb }))
+        XCTAssertEqual(ratings.first(where: { $0.providerDisplay?.sourceID == "mdblist" })?.displayValue, "86/100")
     }
 
     func testUnconfiguredProviderNeverSendsARequest() async {

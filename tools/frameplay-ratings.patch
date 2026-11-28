@@ -1,0 +1,13 @@
+diff --git a/Sources/AppShelliOS/PlozziOSAppModel.swift b/Sources/AppShelliOS/PlozziOSAppModel.swift
+index 28f442d..4f5e9c0 100644
+--- a/Sources/AppShelliOS/PlozziOSAppModel.swift
++++ b/Sources/AppShelliOS/PlozziOSAppModel.swift
+@@ -872,7 +872,7 @@ final class PlozziOSAppModel {
+         self.simklService = simklService
+         self.wetrakrService = wetrakrService
+         self.publicMetaDBService = PublicMetaDBService(namespace: trackerNamespace)
+-        self.ratingsProvider = RatingsServiceFactory.make()
++        self.ratingsProvider = FramePlayMDBListRatings(base: RatingsServiceFactory.make())
+         self.anilistService = anilistService
+         self.malService = malService
+         self.crashReporting = CrashReportingSettingsModel()

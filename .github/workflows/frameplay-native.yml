@@ -9,6 +9,7 @@ on:
       - 'tools/frameplay-icon.py'
       - 'tools/frameplay-native-layout.patch'
       - 'tools/frameplay-metadata.patch'
+      - 'tools/frameplay-ratings.patch'
       - 'native/**'
   workflow_dispatch:
 permissions:
@@ -47,6 +48,14 @@ jobs:
             echo 'FramePlay metadata integration already applied.'
           else
             echo 'Metadata overlay does not match the pinned source.' >&2
+            exit 1
+          fi
+          if git apply --check --directory=native/Plozz tools/frameplay-ratings.patch; then
+            git apply --directory=native/Plozz tools/frameplay-ratings.patch
+          elif git apply --reverse --check --directory=native/Plozz tools/frameplay-ratings.patch; then
+            echo 'FramePlay ratings integration already applied.'
+          else
+            echo 'Ratings overlay does not match the pinned source.' >&2
             exit 1
           fi
           python3 tools/frameplay-icon.py native/Plozz/App/PlozziOS/Assets.xcassets/AppIcon.appiconset/PlozzAppIcon.png
