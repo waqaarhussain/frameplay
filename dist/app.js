@@ -18,7 +18,10 @@ const samples = [
     label: 'Adaptive HLS · up to 4K', description: 'Apple’s original master playlist lets the device choose the best available video and audio rendition.' },
   { id: 'mp4-sample', title: 'Flowers', kind: 'sample', label: 'MP4 · H.264',
     url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-    description: 'A short test clip for browsers without native HLS playback.' }
+    description: 'A short test clip for testing MP4 playback.' },
+  { id: 'desktop-hls', title: 'Big Buck Bunny', kind: 'sample', label: 'HLS · H.264 · AAC',
+    url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+    description: 'An adaptive HLS sample for testing desktop playback, seeking and fullscreen.' }
 ];
 let saved = get('library', []);
 let sources = get('sources', []);
@@ -29,6 +32,8 @@ const editor = $('#editor');
 const form = $('#media-form');
 const player = $('#player');
 const video = $('#video');
+const playerContent = $('#player-content');
+let hlsEngine = null;
 const seek = $('#seek');
 const status = $('#player-status');
 let editing;
@@ -373,6 +378,7 @@ function cleanupSubtitle() {
 
 function installSubtitle(text, name) {
   const content = subtitleVtt(text);
+  if (hlsEngine) hlsEngine.subtitleTrack = -1;
   for (const track of video.querySelectorAll('track')) track.remove();
   if (subtitleBlob) URL.revokeObjectURL(subtitleBlob);
   subtitleBlob = URL.createObjectURL(new Blob([content], { type: 'text/vtt' }));
@@ -422,6 +428,7 @@ function tryPlay() {
 
 function play(item) {
   if (active) remember(true);
+  destroyHls();
   active = item;
   lastSaved = -1;
   status.textContent = 'Loading video…';
@@ -437,8 +444,7 @@ function play(item) {
   seek.value = '0';
   updateTimeline(0);
   video.playbackRate = Number($('#speed').value);
-  video.src = item.blob || item.url;
-  tryPlay();
+  startPlayback(item);
   if (item.subtitle) loadRemoteSubtitle(item.subtitle);
 }
 
@@ -488,19 +494,18 @@ video.onplay = updatePlayback;
 video.onplaying = playbackStatus;
 video.onended = () => { updatePlayback(); remember(true); };
 video.onerror = () => {
-  if (!active) return;
-  const hls = (active.blob || active.url).includes('.m3u8');
-  if (hls && !video.canPlayType('application/vnd.apple.mpegurl')) {
-    status.textContent = 'This browser has no native HLS support. Open the sample in Safari on iPhone, or try an HTTPS MP4.';
-  } else if (active.id === 'dolby-2160') {
-    status.textContent = 'The fixed Dolby Vision rendition could not play. Try the Adaptive sample from Home.';
-  } else {
-    status.textContent = 'This file could not play. Check the URL or try an Apple-compatible MP4 or HLS stream.';
-  }
+  if (!active || hlsEngine) return;
+  status.textContent = active.id === 'dolby-2160'
+    ? 'This device could not decode the fixed Dolby Vision stream. Try the Apple cinema trailer for adaptive playback.'
+    : 'Could not play this video. Check the URL and whether the browser supports its video and audio codecs.';
 };
 player.onclose = () => {
   remember(true);
   active = null;
+  destroyHls();
+  playerContent.classList.remove('expanded');
+  updateFullscreenButton();
+  if (document.fullscreenElement === playerContent) document.exitFullscreen().catch(() => {});
   scrubbing = false;
   hidePreview();
   video.pause();
@@ -532,16 +537,51 @@ $('#toggle').onclick = togglePlay;
 $('#back').onclick = () => moveBy(-settings.rewind);
 $('#forward').onclick = () => moveBy(settings.forward);
 $('#speed').onchange = event => { video.playbackRate = Number(event.target.value); };
-$('#fullscreen').onclick = async () => {
+async function toggleFullscreen() {
   try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else if (video.webkitSupportsFullscreen && video.webkitEnterFullscreen) {
+    if (playerContent.classList.contains('expanded')) {
+      playerContent.classList.remove('expanded');
+      updateFullscreenButton();
+    } else if (document.fullscreenElement) await document.exitFullscreen();
+    else if (document.fullscreenEnabled && playerContent.requestFullscreen) {
+      await playerContent.requestFullscreen();
+    } else if (video.webkitSupportsFullscreen && video.webkitEnterFullscreen) {
       video.controls = true;
       video.webkitEnterFullscreen();
-    } else if (player.requestFullscreen) await player.requestFullscreen();
-    else status.textContent = 'Full screen is unavailable on this device.';
-  } catch { status.textContent = 'Full screen is unavailable for this video.'; }
-};
+    } else status.textContent = 'This browser does not allow fullscreen. Open FramePlay directly in a browser tab.';
+  } catch (error) {
+    playerContent.classList.add('expanded');
+    updateFullscreenButton();
+    status.textContent = 'Your browser denied fullscreen. The player has expanded to fill the browser window.';
+  }
+}
+$('#fullscreen').onclick = toggleFullscreen;
+function updateFullscreenButton() {
+  const full = document.fullscreenElement === playerContent || playerContent.classList.contains('expanded');
+  $('#fullscreen').setAttribute('aria-label', full ? 'Exit full screen' : 'Full screen');
+  $('#fullscreen').title = full ? 'Exit full screen' : 'Full screen';
+}
+document.addEventListener('fullscreenchange', updateFullscreenButton);
+player.addEventListener('cancel', event => {
+  if (playerContent.classList.contains('expanded')) {
+    event.preventDefault();
+    playerContent.classList.remove('expanded');
+    updateFullscreenButton();
+  }
+});
+player.addEventListener('keydown', event => {
+  if (event.target.closest('input, textarea, select, button') || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key.toLowerCase() === 'f') {
+    event.preventDefault();
+    toggleFullscreen();
+  } else if (event.code === 'Space') {
+    event.preventDefault();
+    togglePlay();
+  } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    moveBy(event.key === 'ArrowLeft' ? -settings.rewind : settings.forward);
+  }
+});
 video.addEventListener('webkitendfullscreen', () => { video.controls = false; });
 
 function captionTracks() {
@@ -549,6 +589,20 @@ function captionTracks() {
 }
 function renderTracks() {
   const captions = captionTracks();
+  if (hlsEngine) {
+    $('#captions').replaceChildren(new Option('Off', '-1'),
+      ...hlsEngine.subtitleTracks.map((track, index) => new Option(
+        track.name || track.lang || 'Track ' + (index + 1), String(index), false,
+        hlsEngine.subtitleTrack === index && !subtitleBlob)));
+    if (subtitleBlob) {
+      $('#captions').append(new Option('External subtitles', 'external', false, captions.some(track => track.mode === 'showing')));
+    }
+    const audio = hlsEngine.audioTracks;
+    $('#audio-wrap').hidden = audio.length < 2;
+    $('#audio').replaceChildren(...audio.map((track, index) => new Option(
+      track.name || track.lang || 'Track ' + (index + 1), String(index), false, hlsEngine.audioTrack === index)));
+    return;
+  }
   $('#captions').replaceChildren(new Option('Off', '-1'), ...captions.map((track, index) =>
     new Option(track.label || track.language || 'Track ' + (index + 1), String(index), false, track.mode === 'showing')));
   const audio = Array.from(video.audioTracks || []);
@@ -565,11 +619,21 @@ $('#track-toggle').onclick = () => {
   if (!panel.hidden) renderTracks();
 };
 $('#captions').onchange = event => {
-  const choice = Number(event.target.value);
+  const value = event.target.value;
+  if (hlsEngine) {
+    hlsEngine.subtitleTrack = value === 'external' ? -1 : Number(value);
+    captionTracks().forEach(track => { track.mode = value === 'external' ? 'showing' : 'disabled'; });
+    return;
+  }
+  const choice = Number(value);
   captionTracks().forEach((track, index) => { track.mode = index === choice ? 'showing' : 'disabled'; });
 };
 $('#audio').onchange = event => {
   const choice = Number(event.target.value);
+  if (hlsEngine) {
+    hlsEngine.audioTrack = choice;
+    return;
+  }
   Array.from(video.audioTracks || []).forEach((track, index) => { track.enabled = index === choice; });
 };
 $('#subtitle-file').onchange = async event => {
@@ -775,4 +839,59 @@ function showDetails(item) {
   control.replaceChildren(icon('play'), element('span', 'Play'));
   control.onclick = () => { $('#details').close(); play(item); };
   $('#details').showModal();
+}
+
+function destroyHls() {
+  const previous = hlsEngine;
+  hlsEngine = null;
+  previous?.destroy();
+}
+
+function startPlayback(item) {
+  const url = item.blob || item.url;
+  const isHls = !item.blob && new URL(url).pathname.toLowerCase().endsWith('.m3u8');
+  const Hls = window.Hls;
+  const nativeHls = video.canPlayType('application/vnd.apple.mpegurl');
+  const preferNative = Boolean(nativeHls);
+  if (!isHls || preferNative) {
+    video.src = url;
+    tryPlay();
+    return;
+  }
+  if (!Hls?.isSupported()) {
+    status.textContent = 'This browser cannot play HLS streams. Try an MP4 file or a browser with Media Source support.';
+    return;
+  }
+  video.removeAttribute('src');
+  video.load();
+  const engine = new Hls({ enableWorker: true });
+  hlsEngine = engine;
+  let mediaRecoveryAttempted = false;
+  engine.on(Hls.Events.MEDIA_ATTACHED, () => {
+    if (hlsEngine === engine) engine.loadSource(url);
+  });
+  engine.on(Hls.Events.MANIFEST_PARSED, () => {
+    if (hlsEngine !== engine) return;
+    renderTracks();
+    tryPlay();
+  });
+  for (const event of [
+    Hls.Events.AUDIO_TRACKS_UPDATED, Hls.Events.AUDIO_TRACK_SWITCHED,
+    Hls.Events.SUBTITLE_TRACKS_UPDATED, Hls.Events.SUBTITLE_TRACK_SWITCH
+  ]) engine.on(event, () => { if (hlsEngine === engine) renderTracks(); });
+  engine.on(Hls.Events.ERROR, (_, data) => {
+    if (hlsEngine !== engine || !data.fatal) return;
+    if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !mediaRecoveryAttempted) {
+      mediaRecoveryAttempted = true;
+      engine.recoverMediaError();
+      return;
+    }
+    destroyHls();
+    status.textContent = data.type === Hls.ErrorTypes.NETWORK_ERROR
+      ? 'The stream could not be loaded (' + data.details + '). Check the connection and cross-origin access to playlists and segments.'
+      : item.id === 'dolby-2160'
+        ? 'This PC could not decode the fixed Dolby Vision stream. Try the Apple cinema trailer for adaptive playback.'
+        : 'This browser could not decode the stream. Try a compatible H.264/AAC rendition.';
+  });
+  engine.attachMedia(video);
 }

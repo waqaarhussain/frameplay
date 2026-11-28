@@ -202,3 +202,12 @@ video{border-radius:4px}
  .times{font-size:.8rem}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+#player-content:is(:fullscreen,.expanded){width:100vw;height:100dvh;max-height:none;background:#050608;display:flex;flex-direction:column;padding:12px 20px;overflow:hidden;color:var(--ink)}
+#player-content:is(:fullscreen,.expanded) .dialog-head{flex-shrink:0;margin-bottom:8px}
+#player-content:is(:fullscreen,.expanded) .screen{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#player-content:is(:fullscreen,.expanded) video{width:100%;height:100%;max-height:100%;aspect-ratio:auto;object-fit:contain}
+#player-content:is(:fullscreen,.expanded) #timeline,#player-content:is(:fullscreen,.expanded) .transport,#player-content:is(:fullscreen,.expanded) #tracks,#player-content:is(:fullscreen,.expanded) #player-status{flex-shrink:0}
+#player-content:is(:fullscreen,.expanded) #player-status{margin-top:5px}
+
+#player-content.expanded{position:fixed;inset:0;z-index:10}

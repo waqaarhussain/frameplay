@@ -1,6 +1,6 @@
-const cacheName = 'frameplay-app-2';
+const cacheName = 'frameplay-app-3';
 const appFiles = ['index.html', 'style.css', 'app.js', 'library.js', 'manifest.webmanifest',
-  'icon-192.png', 'icon-512.png', 'sample-art.jpg', 'seek.jpg'];
+  'vendor/hls-1.7.4.min.js', 'icon-192.png', 'icon-512.png', 'sample-art.jpg', 'seek.jpg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(appFiles)).then(() => self.skipWaiting()));
 });

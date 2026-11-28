@@ -10,6 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
+<script src="vendor/hls-1.7.4.min.js" defer></script>
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -42,6 +43,7 @@
   </form>
 </dialog>
 <dialog id="player">
+  <div id="player-content">
   <div class="dialog-head"><div><p class="eyebrow">Now playing</p><h2 id="player-title"></h2></div><button class="quiet" data-close="player" aria-label="Close player">✕</button></div>
   <div class="screen"><video id="video" playsinline preload="metadata"></video><div id="gesture-note" aria-live="polite"></div></div>
   <div id="timeline">
@@ -58,6 +60,7 @@
     <button id="next-episode" hidden>Next episode</button>
   </div>
   <div id="tracks" class="split" hidden><label>Subtitles<select id="captions"></select></label><label id="audio-wrap" hidden>Audio<select id="audio"></select></label></div><p id="player-status" class="muted" role="status"></p>
+  </div>
 </dialog>
 <dialog id="settings">
   <div class="dialog-head"><h2>Settings</h2><button class="quiet" data-close="settings" aria-label="Close">✕</button></div>

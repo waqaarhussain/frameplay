@@ -54,3 +54,9 @@ For batch import, host a JSON catalogue and add its direct HTTPS URL in **Source
 The web player relies on Safari's media playback support. Raw FTP, SFTP and SMB, broad MKV support, automated folder scanning and metadata lookup, and support for a specific Dolby Vision profile or Atmos audio format in a native engine require separate implementation and physical device testing. TestFlight distribution is a later stage.
 
 For local development, serve the static files from the repository with any static server. On localhost, use the samples over their supplied HTTPS URLs and HTTPS library sources.
+
+## Windows web playback
+
+HLS.js 1.7.4 supplies HLS playback through Media Source Extensions when native HLS is unavailable. Its bundled MIT licence is in dist/vendor/hls-LICENSE.txt. The adaptive Apple cinema trailer can select compatible renditions. Fixed Dolby Vision and Atmos decoding depend on the operating system, browser, installed decoders and hardware.
+
+The fullscreen button expands the inner player with its custom controls. Escape exits fullscreen. When focus is on the player background, F toggles fullscreen, Space toggles playback and the left/right arrows skip. Controls retain their normal keyboard behaviour.
