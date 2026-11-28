@@ -45,6 +45,9 @@ final class FramePlayPresentationTests: XCTestCase {
     }
 
     func testHeaderHeroAndFullWidthTabsRenderOnPhoneAndTablet() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previous = scene.windows.first(where: \.isKeyWindow)
+        defer { previous?.makeKeyAndVisible() }
         for size in [CGSize(width: 390, height: 844), CGSize(width: 834, height: 1194)] {
             let observations = FramePlayGeometryProbe()
             let page = VStack(spacing: 0) {
@@ -79,8 +82,12 @@ final class FramePlayPresentationTests: XCTestCase {
                 }
             }
             .environment(\.themePalette, .dark)
+            .preferredColorScheme(.dark)
+            .background(Color(red: 0.055, green: 0.063, blue: 0.078))
             let host = UIHostingController(rootView: page)
-            let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+            host.safeAreaRegions = []
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(origin: .zero, size: size)
             window.rootViewController = host
             window.makeKeyAndVisible()
             host.view.frame = window.bounds
@@ -97,9 +104,13 @@ final class FramePlayPresentationTests: XCTestCase {
             XCTAssertEqual(observations.hero.width, size.width - 40, accuracy: 2)
             XCTAssertGreaterThanOrEqual(observations.hero.minY, observations.header.maxY)
             XCTAssertEqual(observations.tabs.width, size.width, accuracy: 2)
-            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+                XCTAssertTrue(window.drawHierarchy(in: window.bounds, afterScreenUpdates: true))
             }
+            let pixels = try XCTUnwrap(image.cgImage?.dataProvider?.data) as Data
+            XCTAssertGreaterThan(Set(pixels).count, 10, "Require rendered content, not a blank capture")
             let attachment = XCTAttachment(image: image)
             attachment.name = "FramePlay-\(Int(size.width))x\(Int(size.height))"
             attachment.lifetime = .keepAlways
