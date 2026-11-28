@@ -872,7 +872,7 @@ final class PlozziOSAppModel {
         self.simklService = simklService
         self.wetrakrService = wetrakrService
         self.publicMetaDBService = PublicMetaDBService(namespace: trackerNamespace)
-        self.ratingsProvider = RatingsServiceFactory.make()
+        self.ratingsProvider = FramePlayMDBListRatings(base: RatingsServiceFactory.make())
         self.anilistService = anilistService
         self.malService = malService
         self.crashReporting = CrashReportingSettingsModel()
