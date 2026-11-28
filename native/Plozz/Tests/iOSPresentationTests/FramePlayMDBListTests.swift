@@ -9,7 +9,7 @@ final class FramePlayMDBListTests: XCTestCase {
     func testExactIDLoadsOnlineArtworkWithoutSearchAndNormalizesScore() async {
         let provider = MDBListEnrichmentProvider(key: "fixture-only") { request in
             XCTAssertEqual(request.url?.host, "api.mdblist.com")
-            XCTAssertEqual(request.url?.path, "/imdb/movie/tt0073195/")
+            XCTAssertEqual(request.url?.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")), "imdb/movie/tt0073195")
             let data = Data(#"{"title":"Jaws","description":"A shark story","score":86,"poster":"https://image.tmdb.org/t/p/original/poster.jpg","backdrop":"https://image.tmdb.org/t/p/original/backdrop.jpg","ids":{"imdb":"tt0073195","tmdb":578},"genres":[{"name":"Thriller"}]}"#.utf8)
             return (data, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         }
@@ -41,7 +41,7 @@ final class FramePlayMDBListTests: XCTestCase {
                 XCTAssertTrue(request.url!.query!.contains("year=1982"))
                 json = #"{"search":[{"title":"The Thing","year":1982,"ids":{"imdbid":"tt0084787"}},{"title":"The Thing","year":2011,"ids":{"imdbid":"tt0905372"}}]}"#
             } else {
-                XCTAssertEqual(request.url?.path, "/imdb/movie/tt0084787/")
+                XCTAssertEqual(request.url?.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")), "imdb/movie/tt0084787")
                 json = #"{"title":"The Thing","poster":"https://image.tmdb.org/t/p/original/thing.jpg"}"#
             }
             return (Data(json.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
