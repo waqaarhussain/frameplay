@@ -71,7 +71,7 @@ private struct CrashReportingConsentPrompt: View {
                 .frame(maxWidth: .infinity)
 
             VStack(spacing: 16) {
-                OnboardingHeader(Text("Help improve Plozz?"))
+                OnboardingHeader(Text("Help improve FramePlay?"))
                 Text("Send diagnostics when something goes wrong to help improve reliability and performance.")
                     .font(.body)
             }
@@ -181,7 +181,7 @@ private struct CrashReportingConsentRepositoryView: View {
                     Text(SettingsCopy.automaticDiagnostics)
                     Text(SettingsCopy.automaticDiagnosticsExclusions)
                     Text(SettingsCopy.manualDiagnostics)
-                    Text("Scan to open the Plozz GitHub repo.")
+                    Text("Scan to open the FramePlay GitHub repo.")
                     SettingsQRCode(string: AppLinks.repository.absoluteString, correctionLevel: .low)
                         .frame(width: 240, height: 240)
                         .frame(maxWidth: .infinity)
@@ -192,7 +192,7 @@ private struct CrashReportingConsentRepositoryView: View {
                 .frame(maxWidth: 900)
                 .frame(maxWidth: .infinity)
             }
-            .navigationTitle("Plozz on GitHub")
+            .navigationTitle("FramePlay on GitHub")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }

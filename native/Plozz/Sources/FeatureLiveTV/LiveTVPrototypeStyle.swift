@@ -206,7 +206,7 @@ extension LiveTVPrototypeSource {
         case .jellyfin: Text(verbatim: "Jellyfin")
         case .plex: Text(verbatim: "Plex")
         case .emby: Text(verbatim: "Emby")
-        case .plozz: Text("Plozz channels")
+        case .plozz: Text("FramePlay channels")
         }
     }
 }

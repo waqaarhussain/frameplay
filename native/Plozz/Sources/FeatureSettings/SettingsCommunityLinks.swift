@@ -45,7 +45,7 @@ public struct SettingsCommunityLinks: View {
             brand: .github,
             caption: "Source code and issues",
             url: repoURL,
-            accessibilityLabel: "Scan to view the Plozz GitHub repository",
+            accessibilityLabel: "Scan to view the FramePlay GitHub repository",
             compact: compact
         )
     }

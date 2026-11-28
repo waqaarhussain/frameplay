@@ -356,7 +356,7 @@ private struct FirstRunBranding: View {
                     .frame(width: 224, height: 112)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: "Plozz"))
+            .accessibilityLabel(Text(verbatim: "FramePlay"))
 
             Text("Free forever and open source.")
                 .font(.system(size: 22, weight: .medium))

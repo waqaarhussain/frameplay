@@ -23,7 +23,7 @@ public struct LibraryChannelEditorView: View {
             ContentUnavailableView(
                 "Automatic channel",
                 systemImage: "calendar",
-                description: Text("Plozz manages this channel's schedule. Use the Plozz channels switch to control your automatic lineup.")
+                description: Text("FramePlay manages this channel's schedule. Use the FramePlay channels switch to control your automatic lineup.")
             )
         } else {
             LibraryChannelEditorContent(model: model, prepareLibraries: prepareLibraries)

@@ -145,11 +145,11 @@ private struct TrackerTwoWaySyncRows: View {
                 controls
             } footer: {
                 if !sync.isEnabled, let onlyShare = shares.count == 1 ? shares.first : nil {
-                    Text("Sync existing and new watch history from \(trackerName) to \(name(onlyShare)) in Plozz.")
+                    Text("Sync existing and new watch history from \(trackerName) to \(name(onlyShare)) in FramePlay.")
                 } else if !sync.isEnabled {
-                    Text("Sync existing and new watch history from \(trackerName) to the libraries you choose in Plozz.")
+                    Text("Sync existing and new watch history from \(trackerName) to the libraries you choose in FramePlay.")
                 } else {
-                    Text("2-way sync brings watch history from your tracker back to Plozz for media shares. For Plex, Emby, Silo, and Jellyfin libraries, watch history only goes from Plozz to your tracker.")
+                    Text("2-way sync brings watch history from your tracker back to FramePlay for media shares. For Plex, Emby, Silo, and Jellyfin libraries, watch history only goes from FramePlay to your tracker.")
                 }
                 if sync.isEnabled, sync.supportedCategories.contains(.resume),
                    sync.grant?.categories.contains(.resume) == false {
@@ -185,7 +185,7 @@ private struct TrackerTwoWaySyncRows: View {
                         Text("\(trackerName) paused the history check. Try again after \(date.formatted(date: .omitted, time: .standard)).")
                     } else { Text("\(trackerName) paused the history check. Try again later.") }
                 } else if !sync.isEnabled, error as? TrackerHistoryError == .incompleteSnapshot {
-                    Text("Sync is off. Plozz couldn’t verify your full \(trackerName) history. Try again later.")
+                    Text("Sync is off. FramePlay couldn’t verify your full \(trackerName) history. Try again later.")
                 } else { TrackerHistoryImportFailure(error: error) }
             }
             #if os(iOS)
@@ -363,15 +363,15 @@ private struct TrackerLastSyncRows: View {
                 }
             }
             if libraries.contains(where: { $0.counts[.playing] != nil }) {
-                Text("Plozz skips titles during playback. To update their history, sync after playback ends.")
+                Text("FramePlay skips titles during playback. To update their history, sync after playback ends.")
                     .fixedSize(horizontal: false, vertical: true)
             }
             if libraries.contains(where: { $0.counts[.unconfirmed] != nil || $0.counts[.previousUnconfirmed] != nil }) {
                 let names = libraries.filter { $0.counts[.unconfirmed] != nil || $0.counts[.previousUnconfirmed] != nil }
                     .compactMap { libraryName($0.accountID) }
                 Group {
-                    if names.isEmpty { Text("Check watched status in Plozz. An update couldn’t be verified and won’t be repeated.") }
-                    else { Text("Check watch history in \(names.formatted(.list(type: .and))). Plozz couldn’t verify an update and won’t repeat it.") }
+                    if names.isEmpty { Text("Check watched status in FramePlay. An update couldn’t be verified and won’t be repeated.") }
+                    else { Text("Check watch history in \(names.formatted(.list(type: .and))). FramePlay couldn’t verify an update and won’t repeat it.") }
                 }.fixedSize(horizontal: false, vertical: true)
             }
         } else {

@@ -82,11 +82,11 @@ public struct SyncEraseDataView: View {
                 }
                 .font(.callout)
                 #if os(tvOS)
-                Text("To also erase iCloud Keychain server logins, use Plozz on iPhone or iPad.")
+                Text("To also erase iCloud Keychain server logins, use FramePlay on iPhone or iPad.")
                     .font(.footnote)
                     .plozzForeground(.secondary)
                 #else
-                Text("Also removes Plozz's server logins from iCloud Keychain.")
+                Text("Also removes FramePlay's server logins from iCloud Keychain.")
                     .font(.footnote)
                     .plozzForeground(.secondary)
                 #endif

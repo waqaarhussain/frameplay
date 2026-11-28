@@ -150,7 +150,7 @@ private struct ServerSavedAddresses: View {
             }
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Plozz prefers a reachable local address and tries another saved address if the connection fails.")
+                Text("FramePlay prefers a reachable local address and tries another saved address if the connection fails.")
                 if model.account.server.provider == .plex {
                     Label("Plex also discovers its own local, remote, and relay addresses automatically.", systemImage: "network")
                 }

@@ -258,23 +258,23 @@ private struct ExternalPlayerSupportSummary: View {
         VStack(alignment: .leading, spacing: 12) {
             #if os(tvOS)
             if player == .nativePlayer || player == .infuse {
-                Text("Live TV and non-WebDAV network shares play in Plozz.")
-                Text("Some WebDAV passwords, extra login headers and pinned certificates also require Plozz.")
+                Text("Live TV and non-WebDAV network shares play in FramePlay.")
+                Text("Some WebDAV passwords, extra login headers and pinned certificates also require FramePlay.")
             } else if player == .vlc {
-                Text("Live TV, SMB, NFS, SFTP, FTPS and unsupported share logins play in Plozz.")
+                Text("Live TV, SMB, NFS, SFTP, FTPS and unsupported share logins play in FramePlay.")
             } else if player == .custom {
-                Text("Live TV, non-WebDAV network shares and links needing passwords play in Plozz.")
+                Text("Live TV, non-WebDAV network shares and links needing passwords play in FramePlay.")
             }
             #else
-            Text("Live TV and downloads play in Plozz.")
+            Text("Live TV and downloads play in FramePlay.")
             if player == .custom {
-                Text("Non-WebDAV network shares and links needing passwords also play in Plozz.")
+                Text("Non-WebDAV network shares and links needing passwords also play in FramePlay.")
             } else {
-                Text("Some network shares stay in Plozz when background streaming is unavailable.")
+                Text("Some network shares stay in FramePlay when background streaming is unavailable.")
             }
             #endif
             if player == .vlc || player == .custom {
-                Text("Watch progress isn't returned to Plozz.")
+                Text("Watch progress isn't returned to FramePlay.")
             }
         }
         .settingsHelperText()
@@ -285,9 +285,9 @@ private struct ExternalPlayerSupportSummary: View {
 private struct ExternalPlayerHelp: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Compatible library videos open in the selected app, including server-converted streams. Unsupported sources and Live TV play in Plozz.")
+            Text("Compatible library videos open in the selected app, including server-converted streams. Unsupported sources and Live TV play in FramePlay.")
             Text("Playable links may include server access tokens or network-share passwords. Only choose an app you trust.")
-            Text("Native Player and Infuse 8.4.7 or later can return progress when their player closes. Plozz's controls, skip markers, and autoplay aren't available in another app.")
+            Text("Native Player and Infuse 8.4.7 or later can return progress when their player closes. FramePlay's controls, skip markers, and autoplay aren't available in another app.")
             Text("This choice stays on this device. Watch progress still belongs to the active viewer.")
         }
         .settingsHelperText()

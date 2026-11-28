@@ -170,7 +170,7 @@ struct AppLanguagePicker: View {
             languageMenu
 
             if languages.count == 1 {
-                Text("Plozz is only available in English for now. More languages are on the way.")
+                Text("FramePlay is only available in English for now. More languages are on the way.")
                     .settingsHelperText()
             }
 

@@ -183,7 +183,7 @@ struct SubtitleStylePanel: View {
             Text("Bottom of video moves lower captions, not artwork. Image subtitles keep their original font and color.")
                 .font(.footnote).playerMenuRowSecondary().padding(16)
         } else if screen == .styleBackground {
-            Text("Window padding is set by Plozz. Apple does not expose subtitle padding or line spacing.")
+            Text("Window padding is set by FramePlay. Apple does not expose subtitle padding or line spacing.")
                 .font(.footnote).playerMenuRowSecondary().padding(16)
         }
     }
@@ -433,8 +433,8 @@ struct SubtitleStylePanel: View {
         rows.append(colorRow(slot, "Window Color", options: Self.boxColorOptions, current: s.background.color, label: PlayerControlsFormatting.boxColorLabel) { c in updateStyle { $0.background.color = c } }.settingsSearchAnchor("window-color")); slot += 1
         rows.append(numberRow(slot, "Window Opacity", options: Self.alphaOptions, current: Int((s.background.color.alpha * 100).rounded()), displayValue: Text(s.background.color.alpha, format: .percent.precision(.fractionLength(0...3))), label: { Text(verbatim: "\($0)%") }) { v in updateStyle { $0.background.color.alpha = Double(v) / 100; $0.background.isEnabled = v > 0 } }.settingsSearchAnchor("window-opacity")); slot += 1
         rows.append(numberRow(slot, "Corner Radius", options: Self.cornerOptions, current: Int(s.background.cornerRadius.rounded()), displayValue: Text(s.background.cornerRadius, format: .number.precision(.fractionLength(0...3))), label: { Text(PlayerControlsFormatting.cornerLabel($0)) }) { v in updateStyle { $0.background.cornerRadius = Double(v) } }.settingsSearchAnchor("window-corners")); slot += 1
-        rows.append(numberRow(slot, "Horizontal Padding (Plozz)", options: Self.paddingOptions, current: Int(s.background.horizontalPadding.rounded()), label: { Text(verbatim: "\($0)") }) { v in updateStyle { $0.background.horizontalPadding = Double(v) } }.settingsSearchAnchor("window-padding-x")); slot += 1
-        rows.append(numberRow(slot, "Vertical Padding (Plozz)", options: Self.paddingOptions, current: Int(s.background.verticalPadding.rounded()), label: { Text(verbatim: "\($0)") }) { v in updateStyle { $0.background.verticalPadding = Double(v) } }.settingsSearchAnchor("window-padding-y")); slot += 1
+        rows.append(numberRow(slot, "Horizontal Padding (FramePlay)", options: Self.paddingOptions, current: Int(s.background.horizontalPadding.rounded()), label: { Text(verbatim: "\($0)") }) { v in updateStyle { $0.background.horizontalPadding = Double(v) } }.settingsSearchAnchor("window-padding-x")); slot += 1
+        rows.append(numberRow(slot, "Vertical Padding (FramePlay)", options: Self.paddingOptions, current: Int(s.background.verticalPadding.rounded()), label: { Text(verbatim: "\($0)") }) { v in updateStyle { $0.background.verticalPadding = Double(v) } }.settingsSearchAnchor("window-padding-y")); slot += 1
         rows.append(colorRow(slot, "Line Background Color", options: Self.textColorOptions, current: s.glyphBackground, label: PlayerControlsFormatting.colorLabel) { c in updateStyle { $0.glyphBackground = c } }.settingsSearchAnchor("line-background-color")); slot += 1
         rows.append(numberRow(slot, "Line Background Opacity", options: Self.alphaOptions, current: Int((s.glyphBackground.alpha * 100).rounded()), displayValue: Text(s.glyphBackground.alpha, format: .percent.precision(.fractionLength(0...3))), label: { Text(verbatim: "\($0)%") }) { v in updateStyle { $0.glyphBackground.alpha = Double(v) / 100 } }.settingsSearchAnchor("line-background-opacity")); slot += 1
         return rows

@@ -138,7 +138,7 @@ private struct TraktSettingsContent: View {
             Button("Reconnect Trakt", role: .destructive, action: connect)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Try Retry first. Reconnecting replaces this profile's Trakt connection on all your Plozz devices. Other profiles are not affected.")
+            Text("Try Retry first. Reconnecting replaces this profile's Trakt connection on all your FramePlay devices. Other profiles are not affected.")
         }
         .onChange(of: service.phase) { _, _ in
             confirmingReconnect = false
@@ -229,7 +229,7 @@ private struct WetrakrSettingsContent: View {
                 Button("Reconnect WeTrakr", role: .destructive, action: connect)
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Try Retry first. Reconnecting replaces this profile's WeTrakr connection on all your Plozz devices. Other profiles are not affected.")
+                Text("Try Retry first. Reconnecting replaces this profile's WeTrakr connection on all your FramePlay devices. Other profiles are not affected.")
             }
             .onChange(of: service.phase) { _, _ in
                 confirmingReconnect = false

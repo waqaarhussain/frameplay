@@ -79,7 +79,7 @@ private struct SyncDataBreakdownRows: View {
             Text("Sizes show encoded sync data, not iCloud storage usage. Counts include pending uploads and exclude pending deletions. Refresh to update this snapshot.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            Text("Plozz Channels schedules include the library items needed to keep generated channels aligned across devices. Downloaded IPTV guides are not included.")
+            Text("FramePlay Channels schedules include the library items needed to keep generated channels aligned across devices. Downloaded IPTV guides are not included.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             Text("iCloud Keychain logins and Trakt's shared sign-in records are stored separately and are not included.")

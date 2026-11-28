@@ -545,7 +545,7 @@ struct UnifiedAddShareView: View {
         Group {
             headerRow(title: Text("\(kind.badgeLabel) coming soon"), back: { viewModel.backToConnect() }) { EmptyView() }
             Panel(title: Text(verbatim: kind.badgeLabel)) {
-                Text("\(kind.badgeLabel) support is on the way. This device was detected, but Plozz can’t connect over \(kind.badgeLabel) just yet.")
+                Text("\(kind.badgeLabel) support is on the way. This device was detected, but FramePlay can’t connect over \(kind.badgeLabel) just yet.")
                     .plozzForeground(.secondary)
             }
             Button("Back") { viewModel.backToConnect() }

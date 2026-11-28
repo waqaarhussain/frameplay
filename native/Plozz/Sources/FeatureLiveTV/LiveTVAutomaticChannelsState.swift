@@ -115,9 +115,9 @@ struct LiveTVAutomaticChannelsSection: View {
                     action.retry(state: state, canManage: canManage)
                 } label: {
                     if state.status == .ready {
-                        SettingsRowLabel(icon: nil, title: "Refresh Plozz channels")
+                        SettingsRowLabel(icon: nil, title: "Refresh FramePlay channels")
                     } else {
-                        SettingsRowLabel(icon: nil, title: "Retry Plozz channels")
+                        SettingsRowLabel(icon: nil, title: "Retry FramePlay channels")
                     }
                 }
                 .buttonStyle(SettingsFocusButtonStyle(size: .contained))
@@ -136,7 +136,7 @@ struct LiveTVAutomaticChannelsOverview: View {
     @State private var action = LiveTVAutomaticChannelsAction()
 
     var body: some View {
-        SettingsSectionGroup("Plozz channels") {
+        SettingsSectionGroup("FramePlay channels") {
             LiveTVAutomaticChannelsToggle(
                 state: state, canManage: canManage, action: action
             )
@@ -263,7 +263,7 @@ struct LiveTVAutomaticChannelsEmptyView: View {
                     .multilineTextAlignment(.leading)
                     .padding(.top, PlozzTheme.Spacing.medium)
             } else if state.status == .ready {
-                Text("Your Plozz channels are enabled. Their programs will appear here when the guide is ready.")
+                Text("Your FramePlay channels are enabled. Their programs will appear here when the guide is ready.")
             } else {
                 VStack(spacing: PlozzTheme.Spacing.medium) {
                     Text(state.status.detail)
@@ -274,10 +274,10 @@ struct LiveTVAutomaticChannelsEmptyView: View {
             }
         } actions: {
             if state.isWorking, state.preparation == nil {
-                ProgressView().accessibilityLabel("Preparing Plozz channels")
+                ProgressView().accessibilityLabel("Preparing FramePlay channels")
             }
             Button(action: manage) {
-                Text("Manage Plozz channels")
+                Text("Manage FramePlay channels")
                     .font(.callout.weight(.semibold))
                     .padding(.horizontal, PlozzTheme.Spacing.large)
                     .padding(.vertical, PlozzTheme.Spacing.medium)

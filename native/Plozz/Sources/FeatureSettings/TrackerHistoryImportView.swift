@@ -178,7 +178,7 @@ private struct TrackerHistoryComparisonRow: View {
             if let outcome {
                 switch outcome {
                 case .queued: Text("Queued for verification")
-                case .confirmed: Text(isShare ? "Confirmed in Plozz" : "Confirmed on server")
+                case .confirmed: Text(isShare ? "Confirmed in FramePlay" : "Confirmed on server")
                 case .unconfirmed: Text("Not confirmed. Compare again before retrying.")
                 }
             } else {
@@ -200,18 +200,18 @@ private struct TrackerHistoryComparisonRow: View {
                 if let baseline = row.baseline {
                     Group {
                         if baseline.played {
-                            Text(isShare ? "Plozz: watched" : "Server: watched")
+                            Text(isShare ? "FramePlay: watched" : "Server: watched")
                         } else if baseline.hasBeenPlayed {
-                            Text(isShare ? "Plozz: previously watched" : "Server: previously watched")
+                            Text(isShare ? "FramePlay: previously watched" : "Server: previously watched")
                         } else {
-                            Text(isShare ? "Plozz: not watched" : "Server: not watched")
+                            Text(isShare ? "FramePlay: not watched" : "Server: not watched")
                         }
                     }
                     .foregroundStyle(.secondary)
                     if let position = baseline.resumePosition, position > 0 {
                         let seconds = position.formatted(.number.precision(.fractionLength(0)))
                         Group {
-                            if isShare { Text("Plozz resume: \(seconds) seconds") }
+                            if isShare { Text("FramePlay resume: \(seconds) seconds") }
                             else { Text("Server resume: \(seconds) seconds") }
                         }
                         .foregroundStyle(.secondary)
@@ -269,7 +269,7 @@ private struct TrackerHistoryComparisonStatus: View {
             case .ready: EmptyView()
             case .alreadyMatches: Text("Already matches — no change")
             case .serverConflict:
-                Text(isShare ? "Different from Plozz — selecting replaces this title’s current state" : "Different from server — selecting replaces its current state")
+                Text(isShare ? "Different from FramePlay — selecting replaces this title’s current state" : "Different from server — selecting replaces its current state")
             case .trackerConflict: Text("Tracker records disagree — select only one change for this title")
             case .unmatched: Text("No confirmed library match")
             case .ambiguous: Text("Multiple library matches — not imported")

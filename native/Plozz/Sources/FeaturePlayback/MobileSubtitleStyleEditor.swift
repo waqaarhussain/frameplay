@@ -431,7 +431,7 @@ struct MobileSubtitleBackgroundView: View {
                 } header: {
                     Text("Window")
                 } footer: {
-                    Text("Window padding is set by Plozz. Apple does not expose subtitle padding or line spacing.")
+                    Text("Window padding is set by FramePlay. Apple does not expose subtitle padding or line spacing.")
                 }
             Section("Line Background") {
                 subtitleColorPicker("Color", viewModel: viewModel, keyPath: \.glyphBackground, options: SubtitleColor.presets).settingsSearchAnchor("line-background-color")

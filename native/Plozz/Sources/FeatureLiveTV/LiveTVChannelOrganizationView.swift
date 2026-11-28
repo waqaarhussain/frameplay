@@ -206,7 +206,7 @@ private struct LiveTVRegionManagementView: View {
                 .buttonStyle(SettingsFormButtonStyle())
                 .accessibilityIdentifier("live-tv-region-languages")
             } footer: {
-                Text("A channel stays visible if its country OR language matches. Tags come from the playlist; Plozz doesn't guess from channel names. Untagged and nonmatching channels move to Hidden channels, where you can show them again.")
+                Text("A channel stays visible if its country OR language matches. Tags come from the playlist; FramePlay doesn't guess from channel names. Untagged and nonmatching channels move to Hidden channels, where you can show them again.")
             }
             SettingsSectionGroup {
                 Text("Showing a category or individual channel overrides regional filtering. Hiding a category still hides its channels unless you show a channel individually.")

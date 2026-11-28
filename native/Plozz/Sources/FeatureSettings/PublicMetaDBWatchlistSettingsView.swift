@@ -110,7 +110,7 @@ private struct PublicMetaDBWatchlistConsent: View {
     let isPublic: Bool
     var body: some View {
         publicMetaDBConfirmationMessage(
-            Text("“\(name)” and your Plozz watchlist will share additions and removals, including existing items. Changes can reach other synced lists. Adding a show may clear its dropped status."),
+            Text("“\(name)” and your FramePlay watchlist will share additions and removals, including existing items. Changes can reach other synced lists. Adding a show may clear its dropped status."),
             isPublic ? Text("This list is public. Others can see its contents.")
                 : Text("This list is private.")
         )

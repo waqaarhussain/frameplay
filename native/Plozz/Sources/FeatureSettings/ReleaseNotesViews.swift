@@ -62,7 +62,7 @@ public struct ReleaseNotesStartupView: View {
 
             VStack(alignment: .leading, spacing: 22) {
                 HStack(alignment: .center, spacing: 24) {
-                    Text("What’s New in Plozz")
+                    Text("What’s New in FramePlay")
                         .font(.system(size: 34, weight: .semibold))
 
                     Spacer()
@@ -128,7 +128,7 @@ public struct ReleaseNotesStartupView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 24)
             }
-            .navigationTitle("What’s New in Plozz")
+            .navigationTitle("What’s New in FramePlay")
             #if os(iOS)
             .toolbarTitleDisplayMode(.inline)
             #endif

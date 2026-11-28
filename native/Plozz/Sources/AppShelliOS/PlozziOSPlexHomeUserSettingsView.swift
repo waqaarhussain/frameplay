@@ -81,7 +81,7 @@ struct PlozziOSPlexHomeUserSettingsView: View {
                     }
                 }
             } footer: {
-                Text("PIN-protected users must unlock when their Plozz profile becomes active.")
+                Text("PIN-protected users must unlock when their FramePlay profile becomes active.")
             }
             if pendingSelection != nil {
                 SettingsSectionGroup {

@@ -352,7 +352,7 @@ private struct SiloPairingQRCode: View {
         VStack(spacing: 28) {
             Text("Scan with your phone").font(.title3.bold())
             BrandQRCodeView(payload: url.absoluteString, size: size)
-                .accessibilityLabel("Scan to approve Plozz")
+                .accessibilityLabel("Scan to approve FramePlay")
         }
     }
 }

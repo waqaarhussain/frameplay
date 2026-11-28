@@ -53,7 +53,7 @@ public struct PlayerSkipMarkerPreview: View {
             if let video, picture == .video {
                 MarkerVideoStatus(model: video)
             }
-            Text(verbatim: "Example timings at true scale, independent of the background episode. Menu returns to Plozz. No watch-history or preference changes.")
+            Text(verbatim: "Example timings at true scale, independent of the background episode. Menu returns to FramePlay. No watch-history or preference changes.")
                 .font(.system(size: 21))
                 .foregroundStyle(.white.opacity(0.68))
         }

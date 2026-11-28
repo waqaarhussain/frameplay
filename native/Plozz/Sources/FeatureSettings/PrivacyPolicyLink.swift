@@ -43,7 +43,7 @@ struct PrivacyPolicyQRCodeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("Scan to read how Plozz and its connected services handle your data.")
+                    Text("Scan to read how FramePlay and its connected services handle your data.")
                         .fixedSize(horizontal: false, vertical: true)
                     SettingsQRCode(string: AppLinks.privacyPolicy.absoluteString, correctionLevel: .low, centerMark: nil)
                         .frame(width: 240, height: 240)

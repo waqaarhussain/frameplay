@@ -80,7 +80,7 @@ struct PublicMetaDBBulkHistoryView: View {
             Button("Cancel", role: .cancel) {}
         } message: { draft in
             publicMetaDBConfirmationMessage(
-                Text("Only these \(draft.records.count) selected records will be removed. Plozz cannot undo this. Newer plays and media-server history are unchanged."),
+                Text("Only these \(draft.records.count) selected records will be removed. FramePlay cannot undo this. Newer plays and media-server history are unchanged."),
                 Text("Other apps connected to PublicMetaDB may also react to this change.")
             )
         }

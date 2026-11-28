@@ -188,7 +188,7 @@ private struct LiveTVGuidePreferences: View {
             .accessibilityIdentifier("live-tv-guide-update")
             .settingsSearchAnchor("live-guide-update")
         } footer: {
-            Text("Updates saved channel lists and guides while Plozz is open. When off, they still update when you use Live TV.")
+            Text("Updates saved channel lists and guides while FramePlay is open. When off, they still update when you use Live TV.")
         }
     }
 

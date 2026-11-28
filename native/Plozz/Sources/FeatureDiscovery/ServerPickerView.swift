@@ -56,7 +56,7 @@ public struct ServerPickerView: View {
                         ProviderBrandMark(provider: .silo, size: 60)
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Choose your Silo server").font(.title2.bold())
-                            Text("Select a server below. You'll approve Plozz in your browser, then choose a profile.")
+                            Text("Select a server below. You'll approve FramePlay in your browser, then choose a profile.")
                                 .font(.callout).plozzForeground(.secondary)
                         }
                     }
@@ -220,7 +220,7 @@ public struct ServerPickerView: View {
                 Label("Searching for servers…", systemImage: "antenna.radiowaves.left.and.right")
                     .plozzForeground(.secondary)
             } else {
-                Label("No servers found yet. Make sure your server is on and that Plozz is allowed Local Network access (tvOS Settings ▸ General ▸ Privacy), then rescan — or enter an address below.", systemImage: "magnifyingglass")
+                Label("No servers found yet. Make sure your server is on and that FramePlay is allowed Local Network access (tvOS Settings ▸ General ▸ Privacy), then rescan — or enter an address below.", systemImage: "magnifyingglass")
                     .plozzForeground(.secondary)
             }
         }

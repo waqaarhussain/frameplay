@@ -55,7 +55,7 @@ struct IntegrationsDetailView: View {
                 Button("Reconnect Trakt", role: .destructive) { trakt.connect() }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Try Retry first. Reconnecting replaces this profile's Trakt connection on all your Plozz devices. Other profiles are not affected.")
+                Text("Try Retry first. Reconnecting replaces this profile's Trakt connection on all your FramePlay devices. Other profiles are not affected.")
             }
             .onChange(of: trakt.phase) { _, _ in
                 confirmingTraktReconnect = false
@@ -64,7 +64,7 @@ struct IntegrationsDetailView: View {
                 Button("Reconnect WeTrakr", role: .destructive) { wetrakr.connect() }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Try Retry first. Reconnecting replaces this profile's WeTrakr connection on all your Plozz devices. Other profiles are not affected.")
+                Text("Try Retry first. Reconnecting replaces this profile's WeTrakr connection on all your FramePlay devices. Other profiles are not affected.")
             }
             .onChange(of: wetrakr.phase) { _, _ in
                 confirmingWetrakrReconnect = false

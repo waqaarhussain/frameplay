@@ -30,7 +30,7 @@ public struct LiveTVSourcesLibraryView<Content: View>: View {
             content()
         } else {
             ContentUnavailableView {
-                Label("Plozz channels unavailable", systemImage: "sparkles.tv")
+                Label("FramePlay channels unavailable", systemImage: "sparkles.tv")
             } description: {
                 if let issue = library.issue { Text(issue.message) }
                 else { Text("Your libraries couldn't be loaded.") }

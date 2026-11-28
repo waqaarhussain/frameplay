@@ -90,7 +90,7 @@ public struct WatchlistEmptyStateView: View {
             }
         } description: {
             if !isFiltered {
-                Text("Add a movie or show from Plozz or any connected Watchlist.")
+                Text("Add a movie or show from FramePlay or any connected Watchlist.")
             }
         } actions: {
             if isFiltered { Button("Clear Filters", action: clearFilters) }

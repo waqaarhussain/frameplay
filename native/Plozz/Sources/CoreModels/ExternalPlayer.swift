@@ -32,7 +32,7 @@ public enum ExternalPlayer: String, Codable, CaseIterable, Sendable {
 
     public var name: String {
         switch self {
-        case .builtIn: "Plozz"
+        case .builtIn: "FramePlay"
         case .nativePlayer: "Native Player"
         case .infuse: "Infuse"
         case .vlc: "VLC"

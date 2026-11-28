@@ -923,7 +923,7 @@ private struct PlozziOSSettingsVersionSection<ReleaseLink: View>: View {
     @State private var showDeveloperUnlockedAlert = false
 
     var body: some View {
-        SettingsSectionGroup(verbatim: "Plozz") {
+        SettingsSectionGroup(verbatim: "FramePlay") {
             LabeledContent {
                 Text(AppVersionIdentity.current.displayVersion)
             } label: {
@@ -2536,7 +2536,7 @@ struct PlozziOSPlaybackSettingsView: View {
                     PlaybackVersionPreferencePicker(model: model)
                         .settingsSearchAnchor("version-selection")
                 } description: {
-                    Text("Ask each time, let Plozz choose, or use the server's first version.")
+                    Text("Ask each time, let FramePlay choose, or use the server's first version.")
                 }
                 Toggle("Remember series version choices", isOn: $model.settings.rememberVersionPerSeries)
                     .accessibilityIdentifier("playback-remember-series-version")
