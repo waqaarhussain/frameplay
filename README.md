@@ -111,3 +111,8 @@ The current UI uses charcoal and teal, a split continue-watching view, artwork-l
 The hosted PWA adapts Plozz’s full-screen hero, white playback pills, floating mobile glass dock, desktop icon rail, compact library grid and grouped settings. Watchlist bookmarks, themes, poster columns and text subtitle styling run in the browser. Existing media and watch progress retain their storage keys. The service worker and versioned assets update installed copies to this layout.
 
 The native iOS compile has passed in GitHub Actions. The web adaptation retains browser/HLS.js playback. Native Swift decoding and FTP/SMB transports require the signed native app.
+
+
+## FramePlay layout restored, web build 7
+
+The earlier charcoal-and-teal web layout is restored while keeping the newer settings, watchlist, appearance and subtitle controls. New controls include a session queue, automatic queue advance, queue reordering, sleep timer, A–B repeat, picture sizing and optional browser Media Session controls. The searchable Settings → Features catalogue has 180 scope-labelled entries. See [the full feature list](FEATURES.md) and [native setup and verification limits](FEATURE_PARITY.md). All existing native source remains intact.

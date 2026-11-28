@@ -1,3 +1,4 @@
+import { featureGroups } from './features.js';
 import { rankSources } from './quality.js';
 import { elapsed, httpsUrl, mediaItem, subtitleVtt } from './library.js';
 
@@ -50,6 +51,11 @@ let sourceMessage = '';
 let lastSaved = -1;
 let gestureTimer;
 let chromeTimer;
+let playQueue = [];
+let repeatStart = null;
+let repeatEnd = null;
+let sleepDeadline = 0;
+let sleepInterval;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -154,56 +160,76 @@ function render() {
   if (page === 'search') return renderSearch();
   if (page === 'sources') return renderSources();
   if (['movies', 'shows', 'watchlist'].includes(page)) return renderCatalogue(page, items);
-  const recent = [...items, ...samples].filter(item => progress[item.id]?.time > 0 &&
-    (!progress[item.id].duration || progress[item.id].time < progress[item.id].duration - 1))
+  const recent = [...items, ...samples].filter(item => progress[item.id]?.time > 0)
     .sort((a, b) => progress[b.id].updated - progress[a.id].updated);
-  const featured = recent[0] || items.find(item => item.backdrop) || samples[0];
-  const hero = element('section', '', 'showcase');
+  const featured = recent[0] || samples[0];
+  const sectionHeading = element('div', '', 'section-heading');
+  sectionHeading.append(element('h2', recent.length ? 'Continue watching' : 'Featured'));
+  sectionHeading.append(element('span', recent.length ? recent.length + ' in progress' : 'From your playback samples', 'muted'));
+  main.append(sectionHeading);
+  const lead = element('div', '', 'home-lead');
+  const hero = element('section', '', 'hero');
   if (featured.backdrop || featured.poster) {
-    const image = element('img', '', 'showcase-art'); image.alt = '';
-    image.src = featured.backdrop || featured.poster; image.fetchPriority = 'high';
-    image.onerror = () => image.remove(); hero.append(image);
+    const backdrop = element('img');
+    backdrop.alt = '';
+    backdrop.src = featured.backdrop || featured.poster;
+    backdrop.onerror = () => { backdrop.remove(); };
+    hero.append(backdrop);
   }
-  const copy = element('div', '', 'showcase-copy');
-  copy.append(element('p', featured.kind === 'sample' ? 'FRAMEPLAY CINEMA' : 'YOUR LIBRARY', 'feature-kicker'),
-    element('h1', featured.title), element('p', metadata(featured), 'feature-facts'),
-    element('p', featured.description || '', 'feature-description'));
-  const actions = element('div', '', 'feature-actions');
-  const watched = progress[featured.id];
-  const control = button('', () => play(featured), 'play-pill');
-  control.setAttribute('aria-label', (watched?.time && settings.resume ? 'Resume ' : 'Play ') + featured.title);
-  control.append(icon('play'));
-  if (watched?.time && watched.duration && settings.resume) {
-    const meter = element('span', '', 'pill-meter'); const fill = element('span');
-    fill.style.width = Math.min(100, watched.time / watched.duration * 100) + '%'; meter.append(fill);
-    control.append(meter, element('span', (watched.duration - watched.time >= 60 ? Math.ceil((watched.duration - watched.time) / 60) + 'm' : Math.ceil(Math.max(0, watched.duration - watched.time)) + 's')));
-  } else control.append(element('span', 'Play'));
-  const info = button('', () => showDetails(featured), 'glass circle');
-  info.setAttribute('aria-label', 'Details for ' + featured.title); info.append(icon('info'));
-  actions.append(control, bookmarkButton(featured), info); copy.append(actions); hero.append(copy); main.append(hero);
-  const content = element('div', '', 'home-content');
-  if (recent.length) content.append(resumeShelf(recent));
-  if (items.length) {
-    content.append(shelf('Movies', items.filter(item => item.kind === 'movie').slice().reverse().slice(0, 18), 'Your movie library is empty.'));
-    const episodes = items.filter(item => item.kind === 'episode');
-    if (episodes.length) content.append(shelf('TV Shows', episodes.slice().reverse().slice(0, 18)));
+  const copy = element('div', '', 'hero-copy');
+  copy.append(element('p', recent.length ? 'Continue watching' : 'Featured', 'eyebrow'),
+    element('h1', featured.title), element('p', metadata(featured), 'hero-facts'), element('p', featured.description || '', 'hero-description'),
+    button(recent.length && settings.resume ? 'Resume' : 'Play', () => play(featured), 'accent'));
+  if (recent.length && !settings.resume) copy.lastElementChild.textContent = 'Play';
+  const heroActions = element('div', '', 'hero-actions');
+  const playButton = copy.lastElementChild;
+  playButton.prepend(icon('play'));
+  heroActions.append(playButton, button('Details', () => showDetails(featured), 'quiet'), bookmarkButton(featured));
+  copy.append(heroActions);
+  if (recent.length && progress[featured.id]?.duration) {
+    const watched = progress[featured.id];
+    const remaining = Math.max(0, watched.duration - watched.time);
+    const resume = element('div', '', 'resume-progress');
+    const meter = element('div', '', 'resume-meter');
+    const fill = element('span');
+    fill.style.width = Math.min(100, watched.time / watched.duration * 100) + '%';
+    meter.append(fill);
+    resume.append(meter, element('span', elapsed(remaining) + ' left'));
+    copy.insertBefore(resume, heroActions);
   }
-  content.append(shelf('Playback samples', samples));
+  hero.append(copy);
+  lead.append(hero);
+  const queue = element('section', '', 'watch-list');
+  queue.append(element('h2', recent.length > 1 ? 'Also in progress' : 'More to watch'));
+  const others = recent.length > 1 ? recent.slice(1, 5) : samples.filter(item => item.id !== featured.id).slice(0, 3);
+  for (const item of others) {
+    const row = element('div', '', 'watch-row');
+    const cover = button('', () => play(item), 'watch-cover');
+    cover.setAttribute('aria-label', 'Play ' + item.title);
+    if (item.backdrop || item.poster) {
+      const image = element('img'); image.alt = ''; image.src = item.backdrop || item.poster;
+      cover.append(image);
+    }
+    cover.append(icon('play'));
+    const words = element('div');
+    words.append(button(item.title, () => showDetails(item), 'title-button'), element('p', metadata(item), 'muted'));
+    if (progress[item.id]?.time) words.append(element('p', elapsed(progress[item.id].time) + ' watched', 'watch-time'));
+    row.append(cover, words);
+    queue.append(row);
+  }
+  lead.append(queue);
+  main.append(lead);
+  if (items.length) main.append(shelf('Recently Added', items.slice().reverse().slice(0, 12)));
+  main.append(shelf('Playback samples', samples));
   const favourites = [...items, ...samples].filter(item => watchlist.includes(item.id));
-  if (favourites.length) content.append(shelf('Watchlist', favourites));
-  const libraries = element('section', '', 'libraries'); libraries.append(element('h2', 'Libraries'));
-  const tiles = element('div', '', 'library-tiles');
-  for (const [name, route, symbol, subtitle] of [
-    ['Movies', 'movies', 'movies', items.filter(item => item.kind === 'movie').length + ' titles'],
-    ['TV Shows', 'shows', 'shows', items.filter(item => item.kind === 'episode').length + ' episodes'],
-    ['Sources', 'sources', 'sources', sources.length + ' connected']]) {
-    const tile = button('', () => { location.hash = route; }, 'library-tile');
-    const mark = element('span', '', 'library-symbol'); mark.append(icon(symbol));
-    const words = element('span'); words.append(element('strong', name), element('small', subtitle));
-    tile.append(mark, words, icon('right')); tiles.append(tile);
-  }
-  libraries.append(tiles); content.append(libraries); main.append(content);
+  if (favourites.length) main.append(shelf('Watchlist', favourites));
+  const totals = element('footer', '', 'library-totals');
+  totals.append(element('p', items.filter(item => item.kind === 'movie').length + ' movies · ' +
+    items.filter(item => item.kind === 'episode').length + ' episodes · ' + sources.length + ' network sources'));
+  totals.append(button('Manage sources', () => { location.hash = 'sources'; }, 'quiet'));
+  main.append(totals);
 }
+
 
 function bookmarkButton(item) {
   const control = button('', () => {
@@ -500,6 +526,8 @@ function tryPlay() {
 
 function play(item) {
   if (active) remember(true);
+  resetRepeat();
+  $('#playback-options').hidden = true;
   destroyHls();
   active = item;
   lastSaved = -1;
@@ -564,19 +592,23 @@ video.ondurationchange = () => {
   updateTimeline();
 };
 video.ontimeupdate = () => {
+  if (repeatEnd !== null && video.currentTime >= repeatEnd && !scrubbing) video.currentTime = repeatStart;
+  checkSleepTimer();
   if (!scrubbing) updateTimeline();
   remember();
 };
 video.onpause = () => { updatePlayback(); remember(true); };
 video.onplay = updatePlayback;
 video.onplaying = playbackStatus;
-video.onended = () => { updatePlayback(); remember(true); };
+video.onended = () => { updatePlayback(); remember(true); if (playQueue.length) playNextQueued(); };
 video.onerror = () => {
   if (!active || hlsEngine || !playbackSession?.started) return;
   nextSource(playbackSession, 'This device could not play the available versions. A compatible version is needed from your media server.');
 };
 player.onclose = () => {
   clearTimeout(chromeTimer);
+  stopSleepTimer();
+  resetRepeat();
   document.body.classList.remove('playing');
   if (document.pictureInPictureElement === video) document.exitPictureInPicture().catch(() => {});
   if (video.webkitPresentationMode === 'picture-in-picture') video.webkitSetPresentationMode('inline');
@@ -953,6 +985,8 @@ function showDetails(item) {
   const bookmark = bookmarkButton(item);
   bookmark.id = 'details-bookmark';
   $('#details-bookmark').replaceWith(bookmark);
+  $('#details-queue').onclick = () => enqueue(item);
+  $('#details-queue').textContent = playQueue.some(entry => entry.id === item.id) ? 'Queued' : 'Add to queue';
   $('#details').showModal();
 }
 
@@ -1096,7 +1130,7 @@ function revealControls() {
   playerContent.classList.remove('controls-hidden');
   if (player.open && !video.paused) {
     chromeTimer = setTimeout(() => {
-      if (!scrubbing && $('#tracks').hidden && !playerContent.querySelector(':focus-visible')) {
+      if (!scrubbing && $('#tracks').hidden && $('#playback-options').hidden && !playerContent.querySelector(':focus-visible')) {
         playerContent.classList.add('controls-hidden');
       }
     }, 3500);
@@ -1165,3 +1199,124 @@ $('#import-library').onchange = async event => {
   } catch (error) { $('#library-message').textContent = error.message; }
   finally { event.target.value = ''; }
 };
+
+function resetRepeat() {
+  repeatStart = null; repeatEnd = null;
+  $('#repeat-status').textContent = 'Choose the start and end of a scene.';
+  $('#repeat-a').disabled = seek.disabled;
+  $('#repeat-b').disabled = true;
+}
+function updateRepeatControls() {
+  $('#repeat-a').disabled = seek.disabled;
+  $('#repeat-b').disabled = seek.disabled || repeatStart === null;
+}
+video.addEventListener('loadedmetadata', updateRepeatControls);
+$('#repeat-a').onclick = () => {
+  if (seek.disabled) return;
+  repeatStart = video.currentTime; repeatEnd = null;
+  $('#repeat-status').textContent = 'A: ' + elapsed(repeatStart) + '. Choose the end of the scene.';
+  updateRepeatControls();
+};
+$('#repeat-b').onclick = () => {
+  if (seek.disabled || repeatStart === null) return;
+  if (video.currentTime <= repeatStart + 0.25) {
+    $('#repeat-status').textContent = 'Choose B after ' + elapsed(repeatStart) + '.'; return;
+  }
+  repeatEnd = video.currentTime;
+  $('#repeat-status').textContent = 'Repeating ' + elapsed(repeatStart) + ' to ' + elapsed(repeatEnd) + '.';
+  video.currentTime = repeatStart;
+};
+$('#repeat-clear').onclick = resetRepeat;
+function enqueue(item) {
+  if (!playQueue.some(entry => entry.id === item.id)) {
+    if (playQueue.length >= 100) { $('#queue-status').textContent = 'The queue is full (100 titles).'; return; }
+    playQueue.push(item);
+  }
+  $('#details-queue').textContent = 'Queued'; renderQueue();
+}
+function playNextQueued() {
+  const item = playQueue.shift(); renderQueue();
+  if (item) play(item);
+}
+function renderQueue() {
+  const list = $('#queue-list'); list.replaceChildren();
+  $('#queue-status').textContent = playQueue.length ? playQueue.length + ' title' + (playQueue.length === 1 ? '' : 's') + ' queued for this session.' : 'Add titles from their Details screen.';
+  $('#queue-next').disabled = !playQueue.length;
+  playQueue.forEach((item, index) => {
+    const row = element('div', '', 'queue-entry');
+    const title = button(item.title, () => { playQueue.splice(index, 1); renderQueue(); play(item); }, 'queue-title');
+    title.setAttribute('aria-label', 'Play queued ' + item.title);
+    const earlier = button('↑', () => { [playQueue[index - 1], playQueue[index]] = [playQueue[index], playQueue[index - 1]]; renderQueue(); });
+    earlier.setAttribute('aria-label', 'Move earlier: ' + item.title); earlier.disabled = index === 0;
+    const remove = button('', () => { playQueue.splice(index, 1); renderQueue(); }); remove.append(icon('close'));
+    remove.setAttribute('aria-label', 'Remove queued ' + item.title); row.append(title, earlier, remove); list.append(row);
+  });
+}
+$('#queue-next').onclick = playNextQueued;
+$('#options-toggle').replaceChildren(icon('more'));
+$('#options-toggle').onclick = () => {
+  $('#playback-options').hidden = !$('#playback-options').hidden;
+  if (!$('#playback-options').hidden) { $('#tracks').hidden = true; renderQueue(); updateRepeatControls(); }
+  revealControls();
+};
+$('#options-close').replaceChildren(icon('close'));
+$('#options-close').onclick = () => { $('#playback-options').hidden = true; revealControls(); };
+$('#track-toggle').addEventListener('click', () => { $('#playback-options').hidden = true; });
+const fitModes = ['contain', 'cover', 'fill'];
+const storedFit = get('pictureFit', 'contain');
+$('#picture-fit').value = fitModes.includes(storedFit) ? storedFit : 'contain';
+video.style.objectFit = $('#picture-fit').value;
+$('#picture-fit').onchange = event => { video.style.objectFit = event.target.value; put('pictureFit', event.target.value); };
+function stopSleepTimer() {
+  sleepDeadline = 0; clearInterval(sleepInterval); sleepInterval = null;
+  $('#sleep-timer').value = '0'; $('#sleep-status').textContent = '';
+}
+function checkSleepTimer() {
+  if (!sleepDeadline) return;
+  if (Date.now() >= sleepDeadline) {
+    stopSleepTimer(); video.pause(); $('#sleep-status').textContent = 'Sleep timer finished. Playback paused.';
+    status.textContent = 'Sleep timer finished.';
+  } else $('#sleep-status').textContent = 'Pauses playback in ' + elapsed(Math.ceil((sleepDeadline - Date.now()) / 1000)) + '.';
+}
+$('#sleep-timer').onchange = event => {
+  const minutes = Number(event.target.value); stopSleepTimer();
+  if (minutes > 0) {
+    $('#sleep-timer').value = String(minutes); sleepDeadline = Date.now() + minutes * 60000;
+    checkSleepTimer(); sleepInterval = setInterval(checkSleepTimer, 1000);
+  }
+};
+document.addEventListener('visibilitychange', checkSleepTimer);
+
+// Media Session hooks are optional browser integrations, not a native feature claim.
+if ('mediaSession' in navigator) {
+  for (const [action, callback] of [
+    ['play', () => { if (player.open) tryPlay(); }], ['pause', () => video.pause()],
+    ['seekbackward', data => moveBy(-(data.seekOffset || settings.rewind))],
+    ['seekforward', data => moveBy(data.seekOffset || settings.forward)],
+    ['nexttrack', () => { if (player.open) playNextQueued(); }]
+  ]) { try { navigator.mediaSession.setActionHandler(action, callback); } catch {} }
+  video.addEventListener('playing', () => {
+    if (active && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: active.title, artist: 'FramePlay', artwork: active.poster ? [{ src: active.poster }] : [] });
+    navigator.mediaSession.playbackState = 'playing';
+  });
+  video.addEventListener('pause', () => { navigator.mediaSession.playbackState = 'paused'; });
+}
+
+const featureLabels = { web: 'Web player', native: 'Native source', apple: 'Apple setup', service: 'Service setup' };
+function renderFeatures() {
+  const query = $('#feature-search').value.trim().toLowerCase();
+  const list = $('#feature-list'); list.replaceChildren(); let shown = 0; let total = 0;
+  for (const [name, scope, features] of featureGroups) {
+    total += features.length;
+    const filtered = features.filter(text => (name + ' ' + text + ' ' + featureLabels[scope]).toLowerCase().includes(query));
+    if (!filtered.length) continue;
+    shown += filtered.length;
+    const group = element('section', '', 'feature-group'); group.append(element('h3', name));
+    filtered.forEach(text => { const row = element('div', '', 'feature-row'); row.append(element('span', text), element('span', featureLabels[scope], 'feature-badge ' + scope)); group.append(row); });
+    list.append(group);
+  }
+  $('#feature-count').textContent = shown + ' of ' + total + ' features. Native entries still require setup or device verification.';
+  if (!shown) list.append(element('p', 'No matching features.', 'muted'));
+}
+$('#feature-search').oninput = renderFeatures;
+renderFeatures(); renderQueue();
