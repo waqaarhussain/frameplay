@@ -29,6 +29,9 @@ replace('Sources/CoreUI/PlozzChannelWordmark.swift', 'Text(verbatim: "plozz")', 
 replace('Sources/CoreModels/AppLinks.swift',
         'https://github.com/brandomoore/Plozz',
         'https://github.com/waqaarhussain/ios-media-player', 1)
+replace('Sources/CoreModels/AppLinks.swift',
+        'https://plozz.app/privacy/',
+        'https://github.com/waqaarhussain/ios-media-player/blob/main/PRIVACY.md')
 # Use upstream's isolated-build entitlements. Cloud/push/domain registrations
 # must be provisioned for FramePlay before enabling those integrations.
 for path, canonical, branded in [
@@ -77,7 +80,26 @@ for letter in 'frameplay':
 wordmark = f'<svg xmlns="http://www.w3.org/2000/svg" width="{x}" height="28" viewBox="0 0 {x} 28" role="img" aria-label="FramePlay"><title>FramePlay</title><path fill="#52DFC0" d="{"".join(paths)}"/></svg>\n'
 for catalogue in ('App/Resources/Assets.xcassets', 'App/PlozziOS/Assets.xcassets'):
     (root / catalogue / 'PlozzWordmark.imageset/plozz-wordmark.svg').write_text(wordmark)
-# Preserve all original licence, attribution, translation and copyright files.
+# Update product mentions in user-facing Swift text without renaming modules,
+# resource identifiers, API routes, copyright notices or attribution records.
+ui_call = re.compile(r'(?:Text|Label|navigationTitle|accessibilityLabel|SettingsSectionGroup)\(')
+for folder in ('Sources', 'App/PlozziOS', 'App/Plozz'):
+    for swift in (root / folder).rglob('*.swift'):
+        if swift.name in ('SettingsAboutSection.swift', 'SettingsCommunityLinks.swift'):
+            continue
+        lines = swift.read_text().splitlines(keepends=True)
+        updated = [re.sub(r'\bPlozz\b', 'FramePlay', line)
+                   if ui_call.search(line) and '"' in line else line for line in lines]
+        if updated != lines:
+            swift.write_text(''.join(updated))
+replace('Sources/CoreModels/ExternalPlayer.swift', 'case .builtIn: "Plozz"', 'case .builtIn: "FramePlay"')
+replace('Sources/FeatureSettings/SettingsCommunityLinks.swift',
+        'Scan to view the Plozz GitHub repository', 'Scan to view the FramePlay GitHub repository')
+# Permission descriptions keep their existing reviewed languages. Only the
+# untranslated product-name token changes, using a mechanical substitution.
+permission_catalog = root / 'App/Resources/InfoPlist.xcstrings'
+permission_catalog.write_text(re.sub(r'\bPlozz\b', 'FramePlay', permission_catalog.read_text()))
+# Preserve all original licence, attribution, copyright files.
 about = 'Sources/FeatureSettings/SettingsAboutSection.swift'
 replace(about,
         'Text("Bring all of your media together into one unified experience. Free forever and open source.")',

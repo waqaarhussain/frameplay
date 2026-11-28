@@ -3,7 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 revision=5e7e0a4625135851eeb4d034988886dd1fe2dbb2
 if test -d native/Plozz; then
-  echo 'Plozz source already imported. Leaving native work intact.'
+  python3 tools/brand-plozz.py native/Plozz
+  echo 'Applied FramePlay overlay to existing native source.'
   exit 0
 fi
 git fetch --no-tags --depth=1 https://github.com/brandomoore/Plozz.git "$revision"
