@@ -70,7 +70,7 @@ public enum AppTheme: String, CaseIterable, Identifiable, Codable, Sendable {
     ///
     /// Only affects fresh installs: an existing install has its choice
     /// persisted under `com.plozz.appTheme` and keeps it.
-    public static let `default`: AppTheme = .pureBlack
+    public static let `default`: AppTheme = .dark
 
     /// The order the theme pickers (onboarding + Settings) present options in:
     /// Black first (the default), then Dark, Light, and System last.

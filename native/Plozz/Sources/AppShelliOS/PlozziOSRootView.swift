@@ -1777,13 +1777,14 @@ struct PlozziOSTabShell: View {
         }
 
         .tabViewStyle(.sidebarAdaptable)
-        .tint(palette.primaryText)
+        .tint(FramePlayChrome.accent)
+        .environment(\.framePlayOpenSearch, { selectDestination(.search) })
         .modifier(PlozziOSNavigationBackground(
             hidesRegularTabBackdrop: effectiveSelectedDestination == .home && !isShowingMorePage
         ))
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if usesOpaqueBottomBar {
-                PlozzOpaqueTabBar(items: tabDestinations, selection: destinationSelection) {
+                FramePlayTabBar(items: tabDestinations, selection: destinationSelection) {
                     tabLabel(for: $0)
                 }
             }
@@ -1842,9 +1843,8 @@ struct PlozziOSTabShell: View {
     }
 
     private var usesOpaqueBottomBar: Bool {
-        if #available(iOS 26.0, *) {
-            return reduceTransparency && !systemReduceTransparency
-                && !usesVerticalToolbar && !sidebarGeometry.isVisible
+        if #available(iOS 26.0, *), UIDevice.current.userInterfaceIdiom == .phone {
+            return !usesVerticalToolbar && !sidebarGeometry.isVisible
         }
         return false
     }

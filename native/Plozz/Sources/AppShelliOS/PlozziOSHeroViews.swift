@@ -100,7 +100,7 @@ enum PlozziOSHeroMetrics {
         style: HeroArtworkStyle,
         surfaceRole: HeroTrailerSurfaceRole
     ) -> Bool {
-        style == .compactPortrait
+        style == .compactPortrait && surfaceRole == .detail
     }
 
     static func height(
@@ -113,6 +113,9 @@ enum PlozziOSHeroMetrics {
         let accessibilityExtra: CGFloat = dynamicTypeSize.isAccessibilitySize
             ? (style == .compactPortrait ? 160 : 140)
             : 0
+        if surfaceRole == .home {
+            return (style == .compactPortrait ? 390 : 430) + accessibilityExtra
+        }
         if isRunningOnMac, style == .landscape, surfaceRole == .home,
            let containerHeight, containerHeight.isFinite, containerHeight > 0 {
             let preferred = min(max(containerHeight * 0.82, 480), 1_020)

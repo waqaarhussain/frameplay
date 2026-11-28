@@ -37,6 +37,7 @@ struct PlozziOSPlayerControlsOverlay: View {
     let onClose: () -> Void
 
     @State private var controlsVisible = true
+    @State private var framePlayTools = FramePlayPlaybackToolsModel()
     @State private var scrubPreviewCoordinator: ScrubPreviewCoordinator?
     @State private var presentedSheet: PlozziOSPlayerSheet?
     @State private var menuPresentation = PlayerMenuPresentation()
@@ -136,6 +137,7 @@ struct PlozziOSPlayerControlsOverlay: View {
             if controlsVisible || touchGestures.skip != nil || showsUpNext {
                 VStack(spacing: 0) {
                     if controlsVisible && !isScrubbing {
+                        HStack(spacing: 10) {
                         PlozziOSPlayerTopBar(
                             subtitleLayout: viewModel.controls.subtitleLayout,
                             pictureInPictureAvailable: pictureInPicture.isAvailable,
@@ -145,6 +147,8 @@ struct PlozziOSPlayerControlsOverlay: View {
                             },
                             onClose: onClose
                         )
+                            FramePlayPlaybackToolsButton(model: framePlayTools, viewModel: viewModel)
+                        }
                         .playerCameraSafeRow()
                     }
                     Spacer(minLength: 0)
@@ -245,6 +249,10 @@ struct PlozziOSPlayerControlsOverlay: View {
 
         }
         .coordinateSpace(name: playerTouchSurfaceSpace)
+        .modifier(FramePlayPlaybackToolsMonitor(model: framePlayTools, viewModel: viewModel))
+        .onChange(of: framePlayTools.isPresented) { _, open in
+            if open { cancelAutoHide() } else { scheduleAutoHide() }
+        }
         .onPreferenceChange(SkipButtonFramePreference.self) { skipButtonFrame = $0 }
         .onGeometryChange(for: CGSize.self) {
             $0.size
@@ -447,7 +455,7 @@ struct PlozziOSPlayerControlsOverlay: View {
     }
 
     private var keyboardShortcutsEnabled: Bool {
-        !isPlayingElsewhere && presentedSheet == nil && !nativeMenuPresented
+        !isPlayingElsewhere && !framePlayTools.isPresented && presentedSheet == nil && !nativeMenuPresented
             && !versionsPresented && !isCardOpen && !isScrubbing
             && scenePhase == .active
     }
@@ -573,7 +581,7 @@ struct PlozziOSPlayerControlsOverlay: View {
         // Reading a synopsis or scrolling a cast row involves long stretches
         // with no taps, and the timer cannot tell that from abandonment — so it
         // took the card away mid-read. It resumes when the card closes.
-        guard allowsAutoHide, !viewModel.showsDiscVideos,
+        guard allowsAutoHide, !framePlayTools.isPresented, !viewModel.showsDiscVideos,
               presentedSheet == nil,
               !versionsPresented,
               !nativeMenuPresented,

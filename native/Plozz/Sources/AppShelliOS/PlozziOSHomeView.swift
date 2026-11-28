@@ -505,7 +505,7 @@ struct PlozziOSHomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar(
-            usesScrollingPageActions || usesVerticalToolbar ? .visible : .automatic,
+            usesScrollingPageActions && !usesVerticalToolbar ? .hidden : .automatic,
             for: .navigationBar
         )
         .toolbar {
@@ -983,7 +983,7 @@ struct PlozziOSHomeView: View {
             PlozziOSHomePageActions(
                 showsAudio: trailerController.isPlaying && trailerController.activeSurfaceRole == .home,
                 isMuted: trailerController.isMuted,
-                onToggleMute: toggleTrailerMute, onShowSettings: onShowSettings
+                onToggleMute: toggleTrailerMute, onShowSettings: onShowSettings, onAddSource: onAddServer
             )
         }
         return scroll

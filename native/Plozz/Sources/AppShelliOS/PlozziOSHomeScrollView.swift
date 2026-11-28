@@ -108,16 +108,19 @@ struct PlozziOSHomeScrollView<Hero: View, Rows: View, PageActions: View>: View {
         ScrollView {
             // Eager vertical sizing avoids estimated heights changing during scrolling.
             VStack(alignment: .leading, spacing: PlozziOSMediaRailLayout.sectionGap(metrics: metrics)) {
+                if showsPageActions {
+                    pageActions
+                        .padding(.top, max(0, (windowTop ?? safeAreaTop) - safeAreaTop))
+                }
                 if heroActive {
-                    hero.opacity(mediaOpacity).overlay(alignment: .top) {
-                        if showsPageActions {
-                            pageActions.padding(.top, windowTop ?? safeAreaTop)
+                    hero.opacity(mediaOpacity)
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
                         }
-                    }
-                    // Underlap only the artwork, not the scroll view's safe-area boundary.
-                    .padding(.top, showsPageActions ? -safeAreaTop : 0)
-                } else if showsPageActions {
-                    pageActions.padding(.top, (windowTop ?? safeAreaTop) - safeAreaTop)
+                        .padding(.horizontal, 20)
+                        .accessibilityIdentifier("frameplay-home-hero-card")
                 }
                 rows.opacity(mediaOpacity)
             }
@@ -127,7 +130,7 @@ struct PlozziOSHomeScrollView<Hero: View, Rows: View, PageActions: View>: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewportWidth = $0 }
         // Keep a native scroll boundary even when the artwork extends behind the bar.
-        .ignoresSafeArea(.container, edges: heroActive && !showsPageActions ? .top : [])
+        .ignoresSafeArea(.container, edges: [])
         .modifier(PlozziOSReducedTransparencyScrollFade(enabled: heroActive))
         .background {
             if UIDevice.current.userInterfaceIdiom != .phone {
@@ -167,21 +170,51 @@ private struct HomeNavigationBarReturnFade: UIViewControllerRepresentable {
 }
 
 struct PlozziOSHomePageActions: View {
+    @Environment(\.themePalette) private var palette
+    @Environment(\.framePlayOpenSearch) private var openSearch
+    @State private var showingFeatures = false
     let showsAudio: Bool
     let isMuted: Bool
     let onToggleMute: () -> Void
     let onShowSettings: () -> Void
+    var onAddSource: (() -> Void)? = nil
 
     var body: some View {
-        HStack(spacing: PlozziOSPageHeaderLayout.actionSpacing) {
-            Spacer(minLength: 0)
+        HStack(spacing: 16) {
+            HStack(spacing: 9) {
+                Image(systemName: "play.fill").foregroundStyle(FramePlayChrome.accent)
+                Text(verbatim: "FramePlay").font(.title3.weight(.bold))
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 8)
             if showsAudio {
                 PlozziOSHeroAudioMuteToolbarButton(isMuted: isMuted, onToggle: onToggleMute)
-                    .plozziOSPageAction()
             }
-            PlozziOSSettingsAvatarButton(action: onShowSettings)
+            Button(action: openSearch) { Image(systemName: "magnifyingglass") }
+                .accessibilityLabel("Search")
+            Menu {
+                Button(action: onShowSettings) { Label("Settings", systemImage: "gearshape") }
+                Button { showingFeatures = true } label: {
+                    Label("Features", systemImage: "checklist")
+                }
+            } label: { Image(systemName: "gearshape") }
+                .accessibilityLabel("Settings and features")
+            if let onAddSource {
+                Button(action: onAddSource) {
+                    Image(systemName: "plus").frame(width: 38, height: 38)
+                        .background(FramePlayChrome.buttonFill, in: RoundedRectangle(cornerRadius: 8))
+                }
+                .accessibilityLabel("Add source")
+            }
         }
-        .padding(.horizontal, PlozziOSPageHeaderLayout.horizontalInset)
+        .font(.title3)
+        .foregroundStyle(palette.primaryText)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 20)
+        .frame(minHeight: 64)
+        .background(palette.backgroundBase)
+        .overlay(alignment: .bottom) { palette.separator.frame(height: 1) }
+        .sheet(isPresented: $showingFeatures) { FramePlayFeatureCatalogue() }
     }
 }
 

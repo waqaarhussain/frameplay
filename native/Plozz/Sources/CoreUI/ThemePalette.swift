@@ -284,7 +284,7 @@ public extension ThemePalette {
     /// interface monochrome; anything that genuinely wants colour reaches for
     /// ``brandBlue`` explicitly.
     static func brandAccent(isLight: Bool) -> Color {
-        isLight ? Color.black.opacity(0.90) : .white
+        isLight ? Color(red: 0.08, green: 0.36, blue: 0.31) : Color(red: 0.322, green: 0.875, blue: 0.753)
     }
 
     /// The hairline colour for dark-appearance surface edges and separators. A
@@ -369,10 +369,10 @@ public extension ThemePalette {
     /// blue (Strozz uses purple). The stops stay close in value so the backdrop
     /// gently shifts rather than banding.
     static let dark = ThemePalette(
-        backgroundBase: Color(red: 0.13, green: 0.13, blue: 0.14),
-        backgroundSecondary: Color(red: 0.09, green: 0.09, blue: 0.10),
-        settingsBackground: Color(red: 0.09, green: 0.09, blue: 0.10),
-        cardSurface: Color(red: 0.10, green: 0.10, blue: 0.12),
+        backgroundBase: Color(red: 0.055, green: 0.063, blue: 0.078),
+        backgroundSecondary: Color(red: 0.055, green: 0.063, blue: 0.078),
+        settingsBackground: Color(red: 0.055, green: 0.063, blue: 0.078),
+        cardSurface: Color(red: 0.09, green: 0.102, blue: 0.125),
         cardBorder: Color.white.opacity(0.16),
         primaryText: .white,
         secondaryText: Color.white.opacity(0.60),
@@ -382,7 +382,7 @@ public extension ThemePalette {
         topGlow: ThemePalette.brandBlue.opacity(0.075),
         focusedCardGlassTint: Color.white.opacity(0.13),
         liftSurface: .white,
-        cardOpaqueSurface: Color(red: 0.10, green: 0.10, blue: 0.12),
+        cardOpaqueSurface: Color(red: 0.09, green: 0.102, blue: 0.125),
         cardOpaqueBorder: Color.white.opacity(0.16),
         // Dark raises by going lighter than the page (shadows don't read on dark);
         // borderless. Overlays keep that lift but add a faint rim + shadow so a
