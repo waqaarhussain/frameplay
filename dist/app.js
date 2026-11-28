@@ -7,10 +7,12 @@ const get = (key, fallback) => {
   catch { return fallback; }
 };
 const put = (key, value) => localStorage.setItem('stillframe.' + key, JSON.stringify(value));
-const defaults = { rewind: 15, forward: 30, gestures: true, resume: true, thumb: true };
+const defaults = { rewind: 15, forward: 30, gestures: true, resume: true, thumb: true, theme: 'dark', columns: 3, metadata: true, subtitleSize: 24, subtitleColor: 'white', subtitleBackground: true };
 const settings = { ...defaults, ...get('settings', {}) };
 const art = new URL('sample-art.jpg', location.href).href;
 let globalQuery = '';
+let watchlist = get('watchlist', []);
+if (!Array.isArray(watchlist)) watchlist = [];
 const samples = [
   { id: 'dolby-2160', title: 'Dolby Vision showcase', url: 'https://devstreaming-cdn.apple.com/videos/streaming/examples/adv_dv_atmos/main.m3u8',
     poster: art, backdrop: art, kind: 'sample', label: 'Auto · up to 4K Dolby Vision',
@@ -90,7 +92,7 @@ function shelf(title, items, empty) {
     }
     heading.append(controls);
   }
-  section.append(heading);
+  if (title) section.append(heading);
   if (!items.length) {
     section.append(element('p', empty, 'empty'));
     return section;
@@ -116,7 +118,8 @@ function shelf(title, items, empty) {
       bar.firstElementChild.style.width = Math.min(100, watched.time / watched.duration * 100) + '%';
     }
     card.querySelector('h3').textContent = item.title;
-    card.querySelector('p').textContent = metadata(item);
+    card.querySelector('p').textContent = item.year || metadata(item);
+    card.classList.toggle('unwatched', !progress[item.id]?.time);
     const edit = card.querySelector('.edit');
     edit.hidden = Boolean(item.source || item.kind === 'sample');
     edit.setAttribute('aria-label', 'Edit ' + item.title);
@@ -139,138 +142,137 @@ function shelf(title, items, empty) {
 
 function render() {
   const page = location.hash.slice(1) || 'home';
-  for (const link of document.querySelectorAll('nav a')) {
-    if (link.hash === '#' + page) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  }
+  document.body.dataset.page = page;
+  main.className = page === 'home' ? 'home-page' : 'inner-page';
+  document.querySelectorAll('.navigation a').forEach(link => {
+    const current = link.hash === '#' + page || (link.hash === '#movies' && page === 'shows');
+    if (current) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+  });
+  $('#search-open').setAttribute('aria-pressed', String(page === 'search'));
   const items = allMedia();
   main.replaceChildren();
-  if (page === 'search') {
-    renderSearch();
-    return;
-  }
-  if (page === 'sources') {
-    renderSources();
-    return;
-  }
-  if (page === 'movies' || page === 'shows') {
-    renderCatalogue(page, items);
-    return;
-  }
-  const recent = [...items, ...samples].filter(item => progress[item.id]?.time > 0)
+  if (page === 'search') return renderSearch();
+  if (page === 'sources') return renderSources();
+  if (['movies', 'shows', 'watchlist'].includes(page)) return renderCatalogue(page, items);
+  const recent = [...items, ...samples].filter(item => progress[item.id]?.time > 0 &&
+    (!progress[item.id].duration || progress[item.id].time < progress[item.id].duration - 1))
     .sort((a, b) => progress[b.id].updated - progress[a.id].updated);
-  const featured = recent[0] || samples[0];
-  const sectionHeading = element('div', '', 'section-heading');
-  sectionHeading.append(element('h2', recent.length ? 'Continue watching' : 'Featured'));
-  sectionHeading.append(element('span', recent.length ? recent.length + ' in progress' : 'From your playback samples', 'muted'));
-  main.append(sectionHeading);
-  const lead = element('div', '', 'home-lead');
-  const hero = element('section', '', 'hero');
+  const featured = recent[0] || items.find(item => item.backdrop) || samples[0];
+  const hero = element('section', '', 'showcase');
   if (featured.backdrop || featured.poster) {
-    const backdrop = element('img');
-    backdrop.alt = '';
-    backdrop.src = featured.backdrop || featured.poster;
-    backdrop.onerror = () => { backdrop.remove(); };
-    hero.append(backdrop);
+    const image = element('img', '', 'showcase-art'); image.alt = '';
+    image.src = featured.backdrop || featured.poster; image.fetchPriority = 'high';
+    image.onerror = () => image.remove(); hero.append(image);
   }
-  const copy = element('div', '', 'hero-copy');
-  copy.append(element('p', recent.length ? 'Continue watching' : 'Featured', 'eyebrow'),
-    element('h1', featured.title), element('p', metadata(featured), 'hero-facts'), element('p', featured.description || '', 'hero-description'),
-    button(recent.length && settings.resume ? 'Resume' : 'Play', () => play(featured), 'accent'));
-  if (recent.length && !settings.resume) copy.lastElementChild.textContent = 'Play';
-  const heroActions = element('div', '', 'hero-actions');
-  const playButton = copy.lastElementChild;
-  playButton.prepend(icon('play'));
-  heroActions.append(playButton, button('Details', () => showDetails(featured), 'quiet'));
-  copy.append(heroActions);
-  if (recent.length && progress[featured.id]?.duration) {
-    const watched = progress[featured.id];
-    const remaining = Math.max(0, watched.duration - watched.time);
-    const resume = element('div', '', 'resume-progress');
-    const meter = element('div', '', 'resume-meter');
-    const fill = element('span');
-    fill.style.width = Math.min(100, watched.time / watched.duration * 100) + '%';
-    meter.append(fill);
-    resume.append(meter, element('span', elapsed(remaining) + ' left'));
-    copy.insertBefore(resume, heroActions);
+  const copy = element('div', '', 'showcase-copy');
+  copy.append(element('p', featured.kind === 'sample' ? 'FRAMEPLAY CINEMA' : 'YOUR LIBRARY', 'feature-kicker'),
+    element('h1', featured.title), element('p', metadata(featured), 'feature-facts'),
+    element('p', featured.description || '', 'feature-description'));
+  const actions = element('div', '', 'feature-actions');
+  const watched = progress[featured.id];
+  const control = button('', () => play(featured), 'play-pill');
+  control.setAttribute('aria-label', (watched?.time && settings.resume ? 'Resume ' : 'Play ') + featured.title);
+  control.append(icon('play'));
+  if (watched?.time && watched.duration && settings.resume) {
+    const meter = element('span', '', 'pill-meter'); const fill = element('span');
+    fill.style.width = Math.min(100, watched.time / watched.duration * 100) + '%'; meter.append(fill);
+    control.append(meter, element('span', (watched.duration - watched.time >= 60 ? Math.ceil((watched.duration - watched.time) / 60) + 'm' : Math.ceil(Math.max(0, watched.duration - watched.time)) + 's')));
+  } else control.append(element('span', 'Play'));
+  const info = button('', () => showDetails(featured), 'glass circle');
+  info.setAttribute('aria-label', 'Details for ' + featured.title); info.append(icon('info'));
+  actions.append(control, bookmarkButton(featured), info); copy.append(actions); hero.append(copy); main.append(hero);
+  const content = element('div', '', 'home-content');
+  if (recent.length) content.append(resumeShelf(recent));
+  if (items.length) {
+    content.append(shelf('Movies', items.filter(item => item.kind === 'movie').slice().reverse().slice(0, 18), 'Your movie library is empty.'));
+    const episodes = items.filter(item => item.kind === 'episode');
+    if (episodes.length) content.append(shelf('TV Shows', episodes.slice().reverse().slice(0, 18)));
   }
-  hero.append(copy);
-  lead.append(hero);
-  const queue = element('section', '', 'watch-list');
-  queue.append(element('h2', recent.length > 1 ? 'Also in progress' : 'More to watch'));
-  const others = recent.length > 1 ? recent.slice(1, 5) : samples.filter(item => item.id !== featured.id).slice(0, 3);
-  for (const item of others) {
-    const row = element('div', '', 'watch-row');
-    const cover = button('', () => play(item), 'watch-cover');
-    cover.setAttribute('aria-label', 'Play ' + item.title);
-    if (item.backdrop || item.poster) {
-      const image = element('img'); image.alt = ''; image.src = item.backdrop || item.poster;
-      cover.append(image);
-    }
-    cover.append(icon('play'));
-    const words = element('div');
-    words.append(button(item.title, () => showDetails(item), 'title-button'), element('p', metadata(item), 'muted'));
-    if (progress[item.id]?.time) words.append(element('p', elapsed(progress[item.id].time) + ' watched', 'watch-time'));
-    row.append(cover, words);
-    queue.append(row);
+  content.append(shelf('Playback samples', samples));
+  const favourites = [...items, ...samples].filter(item => watchlist.includes(item.id));
+  if (favourites.length) content.append(shelf('Watchlist', favourites));
+  const libraries = element('section', '', 'libraries'); libraries.append(element('h2', 'Libraries'));
+  const tiles = element('div', '', 'library-tiles');
+  for (const [name, route, symbol, subtitle] of [
+    ['Movies', 'movies', 'movies', items.filter(item => item.kind === 'movie').length + ' titles'],
+    ['TV Shows', 'shows', 'shows', items.filter(item => item.kind === 'episode').length + ' episodes'],
+    ['Sources', 'sources', 'sources', sources.length + ' connected']]) {
+    const tile = button('', () => { location.hash = route; }, 'library-tile');
+    const mark = element('span', '', 'library-symbol'); mark.append(icon(symbol));
+    const words = element('span'); words.append(element('strong', name), element('small', subtitle));
+    tile.append(mark, words, icon('right')); tiles.append(tile);
   }
-  lead.append(queue);
-  main.append(lead);
-  if (items.length) main.append(shelf('Recently Added', items.slice().reverse().slice(0, 12)));
-  main.append(shelf('Playback samples', samples));
-  const totals = element('footer', '', 'library-totals');
-  totals.append(element('p', items.filter(item => item.kind === 'movie').length + ' movies · ' +
-    items.filter(item => item.kind === 'episode').length + ' episodes · ' + sources.length + ' network sources'));
-  totals.append(button('Manage sources', () => { location.hash = 'sources'; }, 'quiet'));
-  main.append(totals);
+  libraries.append(tiles); content.append(libraries); main.append(content);
+}
+
+function bookmarkButton(item) {
+  const control = button('', () => {
+    const next = watchlist.includes(item.id) ? watchlist.filter(id => id !== item.id) : [...watchlist, item.id];
+    try { put('watchlist', next); watchlist = next; } catch { return; }
+    refresh();
+  }, 'glass circle bookmark-control');
+  control.append(icon('bookmark'));
+  function refresh() {
+    const selected = watchlist.includes(item.id);
+    control.setAttribute('aria-pressed', String(selected));
+    control.setAttribute('aria-label', (selected ? 'Remove from' : 'Add to') + ' watchlist: ' + item.title);
+    control.classList.toggle('selected', selected);
+  }
+  refresh(); return control;
+}
+
+function resumeShelf(items) {
+  const section = element('section', '', 'shelf continue-shelf');
+  section.append(element('h2', 'Continue Watching'));
+  const rail = element('div', '', 'resume-rail');
+  for (const item of items) {
+    const control = button('', () => play(item), 'resume-card');
+    control.setAttribute('aria-label', 'Resume ' + item.title);
+    if (item.backdrop || item.poster) { const image = element('img'); image.src = item.backdrop || item.poster; image.alt = ''; control.append(image); }
+    const words = element('span', '', 'resume-card-copy'); words.append(element('strong', item.title));
+    const time = element('span', '', 'resume-card-time'); time.append(icon('play'));
+    const meter = element('span', '', 'pill-meter'); const fill = element('span');
+    const entry = progress[item.id]; fill.style.width = entry.duration ? Math.min(100, entry.time / entry.duration * 100) + '%' : '0%'; meter.append(fill);
+    time.append(meter, element('span', entry.duration ? elapsed(Math.max(0, entry.duration - entry.time)) + ' left' : elapsed(entry.time)));
+    words.append(time); control.append(words); rail.append(control);
+  }
+  section.append(rail); return section;
 }
 
 function renderCatalogue(page, items) {
-  main.append(element('h1', page === 'movies' ? 'Movies' : 'TV Shows', 'page-title'));
+  const heading = element('div', '', 'page-head');
+  const back = button('', () => { location.hash = 'home'; }, 'glass circle'); back.setAttribute('aria-label', 'Back to Home'); back.append(icon('left'));
+  heading.append(back, element('h1', page === 'shows' ? 'TV Shows' : page === 'watchlist' ? 'Watchlist' : 'Movies'));
+  main.append(heading);
+  const tabs = element('div', '', 'browse-tabs');
+  if (page !== 'watchlist') {
+    for (const [label, route] of [['Movies','movies'],['TV Shows','shows']]) {
+      const tab = button(label, () => { location.hash = route; });
+      tab.setAttribute('aria-pressed', String(page === route)); tabs.append(tab);
+    }
+  }
+  const watch = button('Watchlist', () => { location.hash = 'watchlist'; });
+  watch.setAttribute('aria-pressed', String(page === 'watchlist')); tabs.append(watch); main.append(tabs);
   const tools = element('div', '', 'toolbar');
-  const search = element('input');
-  search.type = 'search';
-  search.placeholder = 'Search your library';
-  search.setAttribute('aria-label', 'Search your library');
-  tools.append(search, button('Add media', () => openEditor()));
-  const sort = element('select');
-  sort.setAttribute('aria-label', 'Sort library');
-  sort.append(new Option('Recently added', 'recent'), new Option('Title A–Z', 'title'), new Option('Year', 'year'));
-  const watched = element('select');
-  watched.setAttribute('aria-label', 'Filter watch status');
-  watched.append(new Option('All titles', 'all'), new Option('Unwatched', 'unwatched'), new Option('In progress', 'progress'));
-  tools.append(watched, sort);
-  main.append(tools);
-  const results = element('div');
-  main.append(results);
+  const search = element('input'); search.type = 'search'; search.placeholder = 'Search titles'; search.setAttribute('aria-label', 'Search your library');
+  const sort = element('select'); sort.setAttribute('aria-label', 'Sort library');
+  sort.append(new Option('Sort: Date Added', 'recent'), new Option('Sort: Title A–Z', 'title'), new Option('Sort: Year', 'year'));
+  const watched = element('select'); watched.setAttribute('aria-label', 'Filter watch status');
+  watched.append(new Option('Filter: All', 'all'), new Option('Unwatched', 'unwatched'), new Option('In progress', 'progress'));
+  tools.append(sort, watched, search); main.append(tools);
+  const results = element('div', '', 'catalogue-results'); main.append(results);
   const refresh = () => {
     const query = search.value.trim().toLowerCase();
-    const filtered = items.filter(item => item.kind === (page === 'movies' ? 'movie' : 'episode') &&
-      [item.title, item.series, item.year].some(value => String(value).toLowerCase().includes(query)) &&
-      (watched.value === 'all' || (watched.value === 'progress' ? progress[item.id]?.time > 0 : !progress[item.id]?.time)));
-    filtered.reverse();
+    const pool = page === 'watchlist' ? [...items, ...samples].filter(item => watchlist.includes(item.id)) : items;
+    const filtered = pool.filter(item => (page === 'watchlist' || item.kind === (page === 'movies' ? 'movie' : 'episode')) &&
+      [item.title, item.series, item.year].some(value => String(value || '').toLowerCase().includes(query)) &&
+      (watched.value === 'all' || (watched.value === 'progress' ? progress[item.id]?.time > 0 : !progress[item.id]?.time))).slice().reverse();
     if (sort.value === 'title') filtered.sort((a,b) => a.title.localeCompare(b.title));
     if (sort.value === 'year') filtered.sort((a,b) => Number(b.year || 0) - Number(a.year || 0));
-    results.className = 'catalogue-results';
-    results.replaceChildren();
-    if (page === 'movies' || !filtered.length) {
-      results.append(shelf(page === 'movies' ? 'Movie Library' : 'Episode Library',
-        filtered, 'No titles found. Add media or connect a source.'));
-      return;
-    }
-    const groups = Map.groupBy ? Map.groupBy(filtered, item => item.series) : filtered.reduce((map, item) => {
-      if (!map.has(item.series)) map.set(item.series, []);
-      map.get(item.series).push(item);
-      return map;
-    }, new Map());
-    for (const [series, episodes] of groups) {
-      episodes.sort((a, b) => a.season - b.season || a.episode - b.episode);
-      results.append(shelf(series, episodes));
-    }
+    results.replaceChildren(shelf('', filtered, page === 'watchlist' ? 'Save a title with the bookmark button. You’ll find it here.' : 'Your library is ready. Add your first movie or connect a source.'));
+    if (!filtered.length && page !== 'watchlist') results.append(button('Add media', () => openEditor(), 'play-pill'));
   };
-  search.oninput = refresh;
-  sort.onchange = watched.onchange = refresh;
-  refresh();
+  search.oninput = refresh; sort.onchange = watched.onchange = refresh; refresh();
 }
 
 function renderSources() {
@@ -827,6 +829,12 @@ screen.ondblclick = event => {
 };
 
 function updateSettings() {
+  document.documentElement.dataset.theme = settings.theme;
+  document.documentElement.style.setProperty('--poster-columns', settings.columns);
+  document.body.classList.toggle('hide-metadata', !settings.metadata);
+  document.documentElement.style.setProperty('--subtitle-size', settings.subtitleSize + 'px');
+  document.documentElement.style.setProperty('--subtitle-color', settings.subtitleColor);
+  document.documentElement.style.setProperty('--subtitle-background', settings.subtitleBackground ? '#000b' : 'transparent');
   $('#back').replaceChildren(icon('rewind'), element('span', settings.rewind + 's'));
   $('#forward').replaceChildren(icon('forward'), element('span', settings.forward + 's'));
 }
@@ -835,7 +843,7 @@ for (const key of Object.keys(defaults)) {
   if (typeof defaults[key] === 'boolean') input.checked = settings[key];
   else input.value = String(settings[key]);
   input.onchange = () => {
-    settings[key] = input.type === 'checkbox' ? input.checked : Number(input.value);
+    settings[key] = input.type === 'checkbox' ? input.checked : typeof defaults[key] === 'number' ? Number(input.value) : input.value;
     put('settings', settings);
     updateSettings();
     render();
@@ -860,7 +868,14 @@ $('#global-search').oninput = event => {
 };
 addEventListener('hashchange', render);
 render();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  let refreshing = false;
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !refreshing && !player.open && !editor.open) { refreshing = true; location.reload(); }
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(registration => registration.update()).catch(() => {});
+}
 
 function icon(name) {
   const paths = {
@@ -869,6 +884,8 @@ function icon(name) {
     home: 'm3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
     movies: 'M4 3h16v18H4zM8 3v18M16 3v18M4 8h4M4 16h4M16 8h4M16 16h4',
     shows: 'M3 5h18v14H3zM8 22h8',
+    bookmark: 'M6 3h12v18l-6-4-6 4z',
+    info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v6M12 7v.1',
     sources: 'M3 4h7l2 3h9v13H3z',
     settings: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z',
     search: 'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14m5 12 6 6',
@@ -902,17 +919,18 @@ function icon(name) {
 
 function decorateChrome() {
   $('.mark').replaceChildren(icon('play'));
-  const names = ['home', 'movies', 'shows', 'sources'];
-  document.querySelectorAll('nav a').forEach((link, index) => {
+  document.querySelectorAll('.navigation a').forEach(link => {
+    link.setAttribute('aria-label', link.textContent);
+    link.title = link.textContent;
     const label = element('span', link.textContent);
-    link.replaceChildren(icon(names[index]), label);
+    link.replaceChildren(icon(link.dataset.icon), label);
   });
   for (const [selector, name] of [
     ['#settings-open', 'settings'], ['#search-open', 'search'],
     ['#pip', 'pip'], ['#mute', 'volume'], ['#small-toggle', 'play'], ['#tracks-close', 'close'],
     ['#toggle', 'play'], ['#track-toggle', 'captions'], ['#fullscreen', 'fullscreen']
   ]) $(selector).replaceChildren(icon(name));
-  $('#add').replaceChildren(icon('plus'), element('span', 'Add media'));
+  $('#add').replaceChildren(icon('plus'));
   document.querySelectorAll('[data-close]').forEach(control => control.replaceChildren(icon('close')));
 }
 
@@ -932,6 +950,9 @@ function showDetails(item) {
   const control = $('#details-play');
   control.replaceChildren(icon('play'), element('span', 'Play'));
   control.onclick = () => { $('#details').close(); play(item); };
+  const bookmark = bookmarkButton(item);
+  bookmark.id = 'details-bookmark';
+  $('#details-bookmark').replaceWith(bookmark);
   $('#details').showModal();
 }
 
@@ -1110,4 +1131,37 @@ $('#pip').onclick = async () => {
       video.webkitSetPresentationMode(video.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture');
     }
   } catch { status.textContent = 'Picture in picture is unavailable for this video.'; }
+};
+
+// Settings pages retain the existing playback state and saved-library keys.
+for (const control of document.querySelectorAll('[data-settings]')) {
+  control.onclick = () => {
+    document.querySelectorAll('[data-settings]').forEach(tab => {
+      if (tab === control) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('[data-setting-page]').forEach(page => { page.hidden = page.dataset.settingPage !== control.dataset.settings; });
+  };
+}
+for (const [id, route] of [['manage-sources', 'sources'], ['manage-watchlist', 'watchlist']]) {
+  $('#' + id).onclick = () => { $('#settings').close(); location.hash = route; };
+}
+$('#export-library').onclick = () => {
+  const payload = { format: 'frameplay-library', version: 1, library: saved, sources, progress, settings, watchlist };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+  const link = element('a'); link.href = url; link.download = 'frameplay-library.json'; document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  $('#library-message').textContent = 'Library export downloaded.';
+};
+$('#import-library').onchange = async event => {
+  const file = event.target.files[0]; if (!file) return;
+  try {
+    if (file.size > 5 * 1024 * 1024) throw new Error('Choose a library smaller than 5 MB.');
+    const data = JSON.parse(await file.text());
+    if (data.format !== 'frameplay-library' || data.version !== 1 || !Array.isArray(data.library)) throw new Error('Choose a FramePlay library export.');
+    const imported = data.library.map(input => ({ ...mediaItem(input), id: String(input.id || crypto.randomUUID()) }));
+    const next = new Map(saved.map(item => [item.id, item])); imported.forEach(item => next.set(item.id, item));
+    const merged = [...next.values()]; put('library', merged); saved = merged;
+    $('#library-message').textContent = imported.length + ' media links imported. Existing progress and settings kept.'; render();
+  } catch (error) { $('#library-message').textContent = error.message; }
+  finally { event.target.value = ''; }
 };
