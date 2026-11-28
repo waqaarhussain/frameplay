@@ -6,6 +6,8 @@ on:
       - '.github/workflows/frameplay-native.yml'
       - 'tools/import-plozz.sh'
       - 'tools/brand-plozz.py'
+      - 'tools/frameplay-icon.py'
+      - 'tools/frameplay-native-layout.patch'
       - 'native/**'
   workflow_dispatch:
 permissions:
@@ -30,6 +32,15 @@ jobs:
         shell: bash
         run: |
           bash tools/import-plozz.sh
+          if git apply --check --directory=native/Plozz tools/frameplay-native-layout.patch; then
+            git apply --directory=native/Plozz tools/frameplay-native-layout.patch
+          elif git apply --reverse --check --directory=native/Plozz tools/frameplay-native-layout.patch; then
+            echo 'FramePlay native layout already applied.'
+          else
+            echo 'Native layout overlay does not match the pinned source.' >&2
+            exit 1
+          fi
+          python3 tools/frameplay-icon.py native/Plozz/App/PlozziOS/Assets.xcassets/AppIcon.appiconset/PlozzAppIcon.png
           git add native
           if ! git diff --cached --quiet; then
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Import complete Plozz standalone app with FramePlay branding'
@@ -53,7 +64,13 @@ jobs:
       - name: Build unsigned FramePlay iPhone and iPad app
         id: build
         working-directory: native/Plozz
-        run: bash tools/build-unsigned-ipa.sh ios
+        run: |
+          if bash tools/build-unsigned-ipa.sh ios; then
+            exit 0
+          else
+            find .build/unsigned-ipa/ios -name '*.log' -type f -exec tail -n 100 {} \;
+            exit 1
+          fi
       - name: Save unsigned app and provenance
         uses: actions/upload-artifact@v7
         with:
@@ -70,4 +87,71 @@ jobs:
           name: FramePlay-iOS-diagnostics
           path: native/Plozz/.build/unsigned-ipa/ios/run-*/*.log
           if-no-files-found: ignore
+          retention-days: 7
+
+  presentation:
+    name: Native FramePlay simulator checks
+    needs: source
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.source.outputs.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+      - name: Generate native project
+        working-directory: native/Plozz
+        run: bash tools/generate-project.sh
+      - name: Select an available iPhone simulator
+        id: simulator
+        shell: bash
+        run: |
+          xcrun simctl list devices available --json > "$RUNNER_TEMP/frameplay-simulators.json"
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          with open(os.path.join(os.environ['RUNNER_TEMP'], 'frameplay-simulators.json')) as stream:
+              data = json.load(stream)
+          choices = [(runtime, device) for runtime, devices in data['devices'].items()
+                     for device in devices if device.get('isAvailable') and device['name'].startswith('iPhone')]
+          if not choices:
+              raise SystemExit('No available iPhone simulator')
+          runtime, device = sorted(choices, key=lambda pair: pair[0], reverse=True)[0]
+          print('id=' + device['udid'])
+          print('name=' + device['name'])
+          PY
+      - name: Run native presentation and playback-tools regression tests
+        working-directory: native/Plozz
+        env:
+          FRAMEPLAY_SIMULATOR: ${{ steps.simulator.outputs.id }}
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p .build/frameplay-ci
+          xcodebuild test -project Plozz.xcodeproj -scheme PlozziOSPresentationTests \
+            -destination "platform=iOS Simulator,id=$FRAMEPLAY_SIMULATOR" \
+            -destination-timeout 120 \
+            -only-testing:PlozziOSPresentationTests/FramePlayPresentationTests \
+            -resultBundlePath .build/FramePlay-native-ui.xcresult \
+            CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM= \
+            2>&1 | tee .build/frameplay-ci/presentation.log
+      - name: Export simulator screenshots
+        if: always()
+        working-directory: native/Plozz
+        run: |
+          if test -d .build/FramePlay-native-ui.xcresult; then
+            xcrun xcresulttool export attachments --path .build/FramePlay-native-ui.xcresult --output-path .build/frameplay-screenshots || true
+          fi
+      - name: Save simulator screenshots and test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: FramePlay-native-simulator-results
+          path: |
+            native/Plozz/.build/FramePlay-native-ui.xcresult
+            native/Plozz/.build/frameplay-screenshots
+            native/Plozz/.build/frameplay-ci/presentation.log
+          if-no-files-found: error
           retention-days: 7
