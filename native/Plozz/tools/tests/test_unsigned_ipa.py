@@ -26,7 +26,7 @@ class UnsignedIPATests(unittest.TestCase):
 
     def info(self, platform="ios", extension=False):
         return {
-            "CFBundleIdentifier": "com.thatcube.Plozz.selfbuild" + (".TopShelf" if extension else ""),
+            "CFBundleIdentifier": "com.waqaarhussain.FramePlay.selfbuild" + (".TopShelf" if extension else ""),
             "CFBundleExecutable": "TopShelf" if extension else "Plozz",
             "CFBundleSupportedPlatforms": [ipa.PLATFORMS[platform][2]],
             "CFBundleShortVersionString": "1.0", "CFBundleVersion": "123",
@@ -109,7 +109,7 @@ class UnsignedIPATests(unittest.TestCase):
                 with self.subTest(key=key, value=value), self.assertRaises(ValueError):
                     ipa.verify_info(dict(self.info(), **{key: value}), "ios")
         with self.assertRaises(ValueError):
-            ipa.verify_info(dict(self.info(), CFBundleIdentifier="com.thatcube.Plozz"), "ios")
+            ipa.verify_info(dict(self.info(), CFBundleIdentifier="com.waqaarhussain.FramePlay"), "ios")
         with self.assertRaises(ValueError):
             ipa.verify_info(self.info("tvos"), "ios")
         with self.assertRaises(ValueError):
@@ -275,7 +275,7 @@ class UnsignedIPATests(unittest.TestCase):
         self.assertEqual(len(receipt["ipaSHA256"]), 64)
         self.assertEqual(receipt["playbackInfoKeys"], list(ipa.PLAYBACK_INFO_KEYS))
         self.assertIn("ipa_path=", github_output.read_text())
-        self.assertTrue((evidence / "Plozz-ios-unsigned.ipa").is_file())
+        self.assertTrue((evidence / "FramePlay-ios-unsigned.ipa").is_file())
         self.assertNotIn("install", [arg for args in calls for arg in args])
 
 

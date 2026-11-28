@@ -48,6 +48,8 @@ replace('tools/build-unsigned-ipa.py', '" Self-build"', '""')
 replace('tools/build-unsigned-ipa.py', '_plozz-self._tcp', '_frameplay._tcp')
 replace('tools/build-unsigned-ipa.py', 'plozz-selfbuild', 'frameplay')
 replace('tools/build-unsigned-ipa.py', 'f"Plozz-{platform}-unsigned.ipa"', 'f"FramePlay-{platform}-unsigned.ipa"')
+replace('tools/tests/test_unsigned_ipa.py', 'com.thatcube.Plozz', 'com.waqaarhussain.FramePlay')
+replace('tools/tests/test_unsigned_ipa.py', 'Plozz-ios-unsigned.ipa', 'FramePlay-ios-unsigned.ipa')
 # Asset identifiers stay stable so all native layout and animation code stays
 # intact. Recolour vector logo artwork without changing its geometry.
 for catalogue in ('App/Resources/Assets.xcassets', 'App/PlozziOS/Assets.xcassets'):
