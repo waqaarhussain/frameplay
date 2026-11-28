@@ -1,5 +1,7 @@
 # FramePlay
 
+The native iPhone, iPad and Apple TV player uses the complete Plozz Swift app in `native/Plozz`, with FramePlay branding. See [native setup, licences and build status](NATIVE.md). The native app connects directly to network shares and local files.
+
 FramePlay is an iPhone-first media player. This repository contains its installable web playback test. Open the hosted app in Safari, then use Share → Add to Home Screen.
 
 ## Playback

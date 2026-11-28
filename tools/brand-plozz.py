@@ -2,6 +2,7 @@
 """Apply the narrowly scoped FramePlay overlay to the pinned Plozz source."""
 from pathlib import Path
 import re
+import plistlib
 import sys
 
 root = Path(sys.argv[1]).resolve()
@@ -54,7 +55,26 @@ for catalogue in ('App/Resources/Assets.xcassets', 'App/PlozziOS/Assets.xcassets
         asset.write_text(content)
 # The native logo wordmark is vector geometry, so replace it with a simple
 # vector FramePlay wordmark while retaining the resource and Swift symbols.
-wordmark = '''<svg xmlns="http://www.w3.org/2000/svg" width="176" height="28" viewBox="0 0 176 28" role="img" aria-label="FramePlay"><title>FramePlay</title><text x="0" y="22" fill="#52DFC0" font-family="Helvetica,Arial,sans-serif" font-size="25" font-weight="700" letter-spacing="-1">FramePlay</text></svg>\n'''
+glyphs = {
+    'f': ['0111','0100','1110','0100','0100','0100','0100'],
+    'r': ['0000','0000','1011','1100','1000','1000','1000'],
+    'a': ['0000','0000','0110','0001','0111','1001','0111'],
+    'm': ['00000','00000','11010','10101','10101','10101','10101'],
+    'e': ['0000','0000','0110','1001','1111','1000','0111'],
+    'p': ['0000','0000','1110','1001','1110','1000','1000'],
+    'l': ['110','010','010','010','010','010','011'],
+    'y': ['0000','0000','1001','1001','0111','0001','1110'],
+}
+paths = []
+x = 0
+for letter in 'frameplay':
+    rows = glyphs[letter]
+    for y, row in enumerate(rows):
+        for col, bit in enumerate(row):
+            if bit == '1':
+                paths.append(f'M{x + col * 2} {7 + y * 2}h2v2h-2z')
+    x += (len(rows[0]) + 1) * 2
+wordmark = f'<svg xmlns="http://www.w3.org/2000/svg" width="{x}" height="28" viewBox="0 0 {x} 28" role="img" aria-label="FramePlay"><title>FramePlay</title><path fill="#52DFC0" d="{"".join(paths)}"/></svg>\n'
 for catalogue in ('App/Resources/Assets.xcassets', 'App/PlozziOS/Assets.xcassets'):
     (root / catalogue / 'PlozzWordmark.imageset/plozz-wordmark.svg').write_text(wordmark)
 # Preserve all original licence, attribution, translation and copyright files.
@@ -62,4 +82,10 @@ about = 'Sources/FeatureSettings/SettingsAboutSection.swift'
 replace(about,
         'Text("Bring all of your media together into one unified experience. Free forever and open source.")',
         'Text(verbatim: "FramePlay. Based on Plozz by Brandon Moore and contributors. GPLv3 with App Store Exception.")', 2)
+# XML comments containing the upstream command flag have invalid double
+# hyphens. The isolated entitlement dictionaries are intentionally empty.
+for entitlement in ('App/Resources/Plozz.branded.entitlements',
+                    'App/PlozziOS/PlozziOS.branded.entitlements',
+                    'TopShelf/TopShelf.branded.entitlements'):
+    (root / entitlement).write_bytes(plistlib.dumps({}))
 print('Applied FramePlay identity, teal accents and isolated build configuration.')
