@@ -1,0 +1,396 @@
+import XCTest
+
+@MainActor
+final class NativeSidebarHandoffTests: XCTestCase {
+    func testSettingsOpensDirectlyFromPushedTitleDetail() throws {
+        try selectFromPushedDetail("Settings", afterEntry: returnFromPlaybackToHome) { app in
+            let playback = app.buttons["settings-section-playback"].firstMatch
+            XCTAssertTrue(playback.waitForExistence(timeout: 3), app.debugDescription)
+            XCTAssertTrue(playback.isHittable, app.debugDescription)
+            XCUIRemote.shared.press(.select)
+            XCTAssertTrue(app.buttons["settings-category-back"].waitForExistence(timeout: 3),
+                          "Select must open the category without Back or another handoff. \(app.debugDescription)")
+        }
+    }
+
+    func testSearchOpensDirectlyFromPushedTitleDetail() throws {
+        try selectFromPushedDetail("Search") { app in
+            XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 3), app.debugDescription)
+        }
+    }
+
+    private func returnFromPlaybackToHome(_ app: XCUIApplication, capture: (String) -> Void) {
+        XCUIRemote.shared.press(.menu)
+        let playback = app.buttons["settings-section-playback"].firstMatch
+        XCTAssertTrue(playback.waitForExistence(timeout: 5) && playback.isHittable, app.debugDescription)
+        XCTAssertFalse(app.buttons["settings-category-back"].exists)
+        capture("Back from Playback")
+        XCUIRemote.shared.press(.left)
+        assertFocused(app.buttons["Settings"].firstMatch, app: app)
+        let home = app.buttons["Home"].firstMatch
+        for _ in 0..<10 where !hasFocus(home, app: app) { XCUIRemote.shared.press(.up) }
+        assertFocused(home, app: app)
+        XCUIRemote.shared.press(.select)
+        let play = app.buttons["detail-hero-play"].firstMatch
+        let card = app.buttons["Fixture movie 0"].firstMatch
+        // Returning to the prior tab must restore usable Home content; whether
+        // the system retains the pushed detail isn't part of Settings entry.
+        let homeContent = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.hasFocus(card, app: app)
+                || (self.hasFocus(play, app: app) && app.staticTexts["Fixture movie 0"].exists)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [homeContent], timeout: 5), .completed, app.debugDescription)
+        XCTAssertFalse(playback.isHittable)
+        capture(hasFocus(card, app: app) ? "returned to Home card" : "returned to Home detail")
+    }
+
+    private func selectFromPushedDetail(
+        _ destination: String, afterEntry: (XCUIApplication, (String) -> Void) -> Void = { _, _ in },
+        check: (XCUIApplication) -> Void
+    ) throws {
+        #if targetEnvironment(simulator)
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "com.thatcube.Plozz.FocusHost")
+        app.launchArguments = ["--native-sidebar-detail-fixture", "-com.plozz.syncSetup.enabled", "NO",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate() }
+        func capture(_ step: String) {
+            let image = XCTAttachment(screenshot: app.screenshot())
+            let hierarchy = XCTAttachment(string: app.debugDescription)
+            for (kind, attachment) in [("screen", image), ("hierarchy", hierarchy)] {
+                attachment.name = "\(destination) - \(step) - \(kind)"
+                attachment.lifetime = .keepAlways
+                add(attachment)
+            }
+        }
+        let card = app.buttons["Fixture movie 0"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 30), app.debugDescription)
+        if hasFocus(app.buttons["Home"].firstMatch, app: app) { XCUIRemote.shared.press(.right) }
+        assertFocused(card, app: app)
+        XCUIRemote.shared.press(.select)
+        let play = app.buttons["detail-hero-play"].firstMatch
+        assertFocused(play, app: app)
+        capture("pushed detail")
+        XCUIRemote.shared.press(.left)
+        assertFocused(app.buttons["Home"].firstMatch, app: app)
+        let tab = app.buttons[destination].firstMatch
+        for _ in 0..<10 where !hasFocus(tab, app: app) { XCUIRemote.shared.press(.down) }
+        assertFocused(tab, app: app)
+        capture("sidebar")
+        XCUIRemote.shared.press(.select)
+        capture("after selection")
+        check(app)
+        XCTAssertFalse(play.isHittable, "The pushed title must not cover \(destination).")
+        capture("destination")
+        afterEntry(app, capture)
+        #else
+        throw XCTSkip("Requires an owned simulator and its FocusHost fixture.")
+        #endif
+    }
+
+    func testBackReturnsShowcaseToTopBeforeOpeningTheNativeSidebar() throws {
+        try exerciseBackToTop(showsHero: true)
+    }
+
+    func testBackReturnsShowcaseToFirstRowWithoutHeroBeforeOpeningTheNativeSidebar() throws {
+        try exerciseBackToTop(showsHero: false)
+    }
+
+    private func exerciseBackToTop(showsHero: Bool) throws {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "com.thatcube.Plozz.FocusHost")
+        app.launchArguments = ["--production-home-fixture", "--native-sidebar-home"]
+            + [showsHero ? "--hero-showcase-home" : "--immersive-home"]
+        app.launch()
+        defer { app.terminate() }
+        let first = app.buttons[showsHero ? "home-hero-action-row" : "Fixture movie 0"]
+        XCTAssertTrue(first.waitForExistence(timeout: 30))
+        assertFocused(first, app: app)
+        let initialFrame = first.frame
+        for _ in 0..<3 { XCUIRemote.shared.press(.down) }
+        let card = app.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH %@ AND hasFocus == true", "Fixture movie "
+        )).firstMatch
+        XCTAssertTrue(card.exists, app.debugDescription)
+        XCTAssertNotEqual(card.label, "Fixture movie 0")
+        let cardLabel = card.label
+
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts["Detail fixture \(cardLabel)"].waitForExistence(timeout: 10))
+        XCUIRemote.shared.press(.menu)
+        assertFocused(app.buttons[cardLabel], app: app)
+
+        XCUIRemote.shared.press(.menu)
+        assertFocused(first, app: app)
+        XCTAssertFalse(hasFocus(app.buttons["Home"], app: app),
+                       "The first Back returns to content, not navigation.")
+        let screenshot = XCTAttachment(screenshot: try topContentScreenshot(app, showsHero: showsHero))
+        screenshot.name = "Back restored Home top, hero \(showsHero)"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        // After a detail pop, the transformed hero's accessibility frame can
+        // differ from its painted position, which the screenshot checks above.
+        if !showsHero {
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in abs(first.frame.minY - initialFrame.minY) < 1 },
+                object: nil
+            )], timeout: 5), .completed, "Back must reveal the full first row.")
+        }
+
+        XCUIRemote.shared.press(.menu)
+        assertFocused(app.buttons["Home"], app: app)
+        XCUIRemote.shared.press(.right)
+        assertFocused(first, app: app)
+    }
+
+    func testSelectingActiveHomeReturnsFromDeepShowcaseRowsToFeaturedHero() throws {
+        try exerciseHomeReselection(layout: ["--hero-showcase-home"], showsHero: true)
+    }
+
+    func testSelectingActiveHomeReturnsFromClassicRowsToFeaturedHero() throws {
+        try exerciseHomeReselection(layout: [], showsHero: true)
+    }
+
+    func testSelectingActiveHomeReturnsToFirstRowWithoutHero() throws {
+        for layout in [["--immersive-home"], ["--hero-disabled-home"]] {
+            try exerciseHomeReselection(layout: layout, showsHero: false)
+        }
+    }
+
+    func testRightReturnsToShowcaseWithoutReactivatingHome() {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "com.thatcube.Plozz.FocusHost")
+        app.launchArguments = ["--production-home-fixture", "--native-sidebar-home", "--hero-showcase-home"]
+        app.launch()
+        defer { app.terminate() }
+        let hero = app.buttons["home-hero-action-row"]
+        XCTAssertTrue(hero.waitForExistence(timeout: 30))
+        if !hasFocus(hero, app: app) { XCUIRemote.shared.press(.right) }
+        assertFocused(hero, app: app)
+        for _ in 0..<3 { XCUIRemote.shared.press(.down) }
+        for _ in 0..<6 {
+            if hasFocus(app.buttons["Home"], app: app) { break }
+            XCUIRemote.shared.press(.left)
+        }
+        assertFocused(app.buttons["Home"], app: app)
+        let activations = app.staticTexts["native-production-selection-count"].label
+        XCUIRemote.shared.press(.right)
+        let focusedRow = NSPredicate { _, _ in
+            app.buttons.matching(NSPredicate(
+                format: "label BEGINSWITH %@ AND hasFocus == true", "Fixture movie "
+            )).firstMatch.exists
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+            predicate: focusedRow, object: nil
+        )], timeout: 5), .completed, app.debugDescription)
+        XCTAssertFalse(hero.isHittable, "Right returns to browsing; only Select resets the featured stage.")
+        XCTAssertEqual(app.staticTexts["native-production-selection-count"].label, activations)
+    }
+
+    private func exerciseHomeReselection(layout: [String], showsHero: Bool) throws {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "com.thatcube.Plozz.FocusHost")
+        app.launchArguments = ["--production-home-fixture", "--native-sidebar-home"] + layout
+        app.launch()
+        defer { app.terminate() }
+        let first = app.buttons[showsHero ? "home-hero-action-row" : "Fixture movie 0"]
+        XCTAssertTrue(first.waitForExistence(timeout: 30), app.debugDescription)
+        if !hasFocus(first, app: app) { XCUIRemote.shared.press(.right) }
+        if !showsHero && !hasFocus(first, app: app) { XCUIRemote.shared.press(.left) }
+        assertFocused(first, app: app, timeout: 15)
+        let initialFrame = first.frame
+        let initialImage = XCTAttachment(screenshot: try topContentScreenshot(app, showsHero: showsHero))
+        initialImage.name = "Native Home initial \(layout)"
+        initialImage.lifetime = .keepAlways
+        add(initialImage)
+        let focusedCard = app.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH %@ AND hasFocus == true", "Fixture movie "
+        )).firstMatch
+        for cycle in 0..<2 {
+            for _ in 0..<3 { XCUIRemote.shared.press(.down) }
+            XCTAssertTrue(focusedCard.exists, app.debugDescription)
+            XCTAssertNotEqual(focusedCard.label, "Fixture movie 0")
+
+            for _ in 0..<6 {
+                if hasFocus(app.buttons["Home"], app: app) { break }
+                XCUIRemote.shared.press(.left)
+            }
+            assertFocused(app.buttons["Home"], app: app)
+            let activations = app.staticTexts["native-production-selection-count"].label
+            XCUIRemote.shared.press(.select)
+            assertFocused(first, app: app)
+            XCTAssertNotEqual(app.staticTexts["native-production-selection-count"].label, activations)
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in abs(first.frame.minY - initialFrame.minY) < 1 },
+                object: nil
+            )], timeout: 5), .completed, "Reselecting Home must reveal its full top content.")
+            let attachment = XCTAttachment(screenshot: try topContentScreenshot(app, showsHero: showsHero))
+            attachment.name = "Native Home reselection \(layout) cycle=\(cycle)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            if layout.contains("--hero-showcase-home") {
+                XCUIRemote.shared.press(.down)
+                assertFocused(app.buttons["Fixture movie 0"], app: app)
+            }
+        }
+    }
+
+    private func topContentScreenshot(_ app: XCUIApplication, showsHero: Bool) throws -> XCUIScreenshot {
+        guard showsHero else { return app.screenshot() }
+        let deadline = Date().addingTimeInterval(5)
+        var screenshot = app.screenshot()
+        repeat {
+            let image = try XCTUnwrap(screenshot.image.cgImage)
+            // Sample the white focused Play pill, not the title: cached artwork
+            // can replace the fixture title with a colored logo.
+            let controls = try XCTUnwrap(image.cropping(to: CGRect(
+                x: Double(image.width) * 0.03, y: Double(image.height) * 0.72,
+                width: Double(image.width) * 0.17, height: Double(image.height) * 0.09
+            )))
+            var pixels = [UInt8](repeating: 0, count: controls.width * controls.height * 4)
+            try pixels.withUnsafeMutableBytes { bytes in
+                let context = try XCTUnwrap(CGContext(
+                    data: bytes.baseAddress, width: controls.width, height: controls.height,
+                    bitsPerComponent: 8, bytesPerRow: controls.width * 4,
+                    space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                        | CGBitmapInfo.byteOrder32Big.rawValue
+                ))
+                context.draw(controls, in: CGRect(x: 0, y: 0, width: controls.width, height: controls.height))
+            }
+            let brightPixels = stride(from: 0, to: pixels.count, by: 4).filter {
+                pixels[$0] > 200 && pixels[$0 + 1] > 200 && pixels[$0 + 2] > 200
+            }.count
+            if brightPixels > 500 {
+                return screenshot
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            screenshot = app.screenshot()
+        } while Date() < deadline
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = "Missing rendered Home hero"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        XCTFail("The hero controls must be visible, not merely a focused transparent action row.")
+        return screenshot
+    }
+
+    func testProductionHomeDoesNotReclaimFocusDuringNativeSidebarSelection() {
+        exerciseProductionHome(enterUsing: .select)
+    }
+
+    func testRightReturnsToProductionHomeWithoutSelectingTheHighlightedTab() {
+        exerciseProductionHome(enterUsing: .right)
+    }
+
+    private func exerciseProductionHome(enterUsing button: XCUIRemote.Button) {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "com.thatcube.Plozz.FocusHost")
+        app.launchArguments = ["--production-home-fixture", "--native-sidebar-home"]
+        app.launchEnvironment["PLZHFOCUS_STDOUT"] = "1"
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.staticTexts["Production Home ready"].waitForExistence(timeout: 30))
+        let hero = app.buttons["home-hero-action-row"]
+        XCTAssertTrue(hero.waitForExistence(timeout: 15), app.debugDescription)
+        if !hasFocus(hero, app: app) { XCUIRemote.shared.press(.right) }
+        assertFocused(hero, app: app)
+        XCUIRemote.shared.press(.left)
+        assertFocused(app.buttons["Home"], app: app)
+        XCUIRemote.shared.press(.playPause)
+        XCTAssertEqual(app.staticTexts["native-production-armed"].label, "settings")
+        XCUIRemote.shared.press(.down)
+        assertFocused(app.buttons["Settings"], app: app)
+        XCUIRemote.shared.press(button)
+        if button == .right {
+            assertFocused(hero, app: app)
+            XCTAssertFalse(app.buttons["native-production-settings"].exists)
+            XCTAssertEqual(app.staticTexts["native-production-premature-focus"].label, "1",
+                           "The recorder must detect the intentional return to Home.")
+            return
+        }
+        let destination = app.buttons["native-production-settings"]
+        XCTAssertTrue(destination.waitForExistence(timeout: 10), app.debugDescription)
+        assertFocused(destination, app: app)
+        XCTAssertEqual(app.staticTexts["native-production-premature-focus"].label, "0", app.debugDescription)
+    }
+
+    func testNativeSidebarDoesNotVisitOutgoingContentWhenSelectingAnotherPage() {
+        exerciseNativeSidebar(enterUsing: .select)
+    }
+
+    func testRightReturnsToCurrentNativePageWithoutSelectingTheHighlightedTab() {
+        exerciseNativeSidebar(enterUsing: .right)
+    }
+
+    private func exerciseNativeSidebar(enterUsing button: XCUIRemote.Button) {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "com.thatcube.Plozz.FocusHost")
+        app.launchArguments = ["--native-sidebar-handoff-fixture"]
+        app.launch()
+        defer { app.terminate() }
+
+        let home = app.buttons["native-page-home"]
+        XCTAssertTrue(home.waitForExistence(timeout: 15), app.debugDescription)
+        if !hasFocus(home, app: app) { XCUIRemote.shared.press(.right) }
+        assertFocused(home, app: app)
+        XCUIRemote.shared.press(.left)
+        assertFocused(app.buttons["Home"], app: app)
+        XCUIRemote.shared.press(.playPause)
+        XCUIRemote.shared.press(.down)
+        assertFocused(app.buttons["Settings"], app: app)
+        XCUIRemote.shared.press(button)
+        if button == .right {
+            assertFocused(home, app: app)
+            XCTAssertFalse(app.buttons["native-page-settings"].exists)
+            XCTAssertEqual(app.staticTexts["native-premature-focus-home"].label, "1")
+            return
+        }
+
+        let settings = app.buttons["native-page-settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), app.debugDescription)
+        assertFocused(settings, app: app)
+        XCTAssertEqual(app.staticTexts["native-premature-focus-settings"].label, "0", app.debugDescription)
+        XCTAssertEqual(app.staticTexts["native-unpresented-focus-settings"].label, "0",
+                       "Destination focus must wait for appearance and a rendered frame.")
+        XCTAssertEqual(app.staticTexts["native-handoff-status"].label, "ready")
+
+        XCUIRemote.shared.press(.left)
+        assertFocused(app.buttons["Settings"], app: app)
+        XCUIRemote.shared.press(.playPause)
+        XCUIRemote.shared.press(.up)
+        assertFocused(app.buttons["Home"], app: app)
+        XCUIRemote.shared.press(.select)
+        assertFocused(home, app: app)
+        XCTAssertEqual(app.staticTexts["native-premature-focus-home"].label, "0")
+        XCTAssertEqual(app.staticTexts["native-unpresented-focus-home"].label, "0")
+        XCTAssertEqual(app.staticTexts["native-handoff-status"].label, "ready")
+
+        XCUIRemote.shared.press(.left)
+        assertFocused(app.buttons["Home"], app: app)
+        XCUIRemote.shared.press(.select)
+        assertFocused(home, app: app)
+        XCTAssertEqual(app.staticTexts["native-handoff-status"].label, "ready")
+    }
+
+    private func assertFocused(
+        _ element: XCUIElement, app: XCUIApplication, timeout: TimeInterval = 15,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let expected = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in self.hasFocus(element, app: app) },
+            object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: timeout), .completed,
+                       app.debugDescription, file: file, line: line)
+    }
+
+    private func hasFocus(_ element: XCUIElement, app: XCUIApplication) -> Bool {
+        guard element.exists else { return false }
+        if element.hasFocus { return true }
+        let identifier = element.identifier.isEmpty ? element.label : element.identifier
+        return app.cells.containing(.button, identifier: identifier)
+            .matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists
+    }
+}

@@ -1,0 +1,283 @@
+import XCTest
+
+@MainActor
+final class DiagnosticsSharingInteractionTests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+        app = XCUIApplication(bundleIdentifier: "com.thatcube.Plozz.PresentationHost")
+    }
+
+    override func tearDown() {
+        if let testRun, testRun.failureCount > 0 { capture("failure") }
+        app.terminate()
+        app = nil
+        super.tearDown()
+    }
+
+    func testEnableSharingRequiresConsentAndNeverSendsAutomatically() {
+        launch()
+        let enable = app.buttons["diagnostics-enable-sharing"]
+        XCTAssertTrue(enable.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(enable.isEnabled)
+        XCTAssertTrue(app.staticTexts["Turn on Share Diagnostics to send a report."].exists)
+        XCTAssertFalse(app.buttons["diagnostics-submit"].exists)
+        capture("sharing-off")
+        enable.tap()
+        let decline = app.buttons["Don't Share"]
+        XCTAssertTrue(decline.waitForExistence(timeout: 5), app.debugDescription)
+        decline.tap()
+        XCTAssertTrue(enable.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.switches["diagnostics-sharing-toggle"].value as? String, "0")
+        XCTAssertEqual(app.staticTexts["diagnostics-submission-count"].label, "0")
+
+        enable.tap()
+        let consent = app.buttons["Share Diagnostics"]
+        XCTAssertTrue(consent.waitForExistence(timeout: 5))
+        capture("sharing-consent")
+        consent.tap()
+        let send = app.buttons["diagnostics-submit"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(send.isEnabled, "A required message must still be provided after opting in.")
+        XCTAssertEqual(app.switches["diagnostics-sharing-toggle"].value as? String, "1")
+        XCTAssertEqual(app.staticTexts["diagnostics-submission-count"].label, "0")
+        capture("sharing-on-message-required")
+
+        let message = messageField
+        XCTAssertTrue(message.exists, app.debugDescription)
+        message.tap()
+        message.typeText("Silo search returned no matches")
+        XCTAssertTrue(send.isEnabled)
+        send.tap()
+        XCTAssertEqual(app.staticTexts["diagnostics-submission-count"].label, "1")
+        XCTAssertTrue(app.staticTexts["Diagnostics submitted for delivery. Thank you."].waitForExistence(timeout: 5))
+        XCTAssertNotEqual(message.value as? String, "Silo search returned no matches")
+        XCTAssertFalse(send.isEnabled)
+    }
+
+    func testFailedSubmissionKeepsDraftForRetry() {
+        launch(arguments: ["--diagnostics-enabled", "--diagnostics-fail"])
+        let field = messageField
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Sync stopped")
+        let send = app.buttons["diagnostics-submit"]
+        send.tap()
+        XCTAssertEqual(app.staticTexts["diagnostics-submission-count"].label, "1")
+        XCTAssertEqual(field.value as? String, "Sync stopped")
+        XCTAssertTrue(send.isEnabled)
+    }
+
+    func testCopiedActivityRequiresADescription() {
+        launch(arguments: ["--diagnostics-enabled"])
+        let field = messageField
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("format=plozz-activity-1 message_text=excluded")
+        let send = app.buttons["diagnostics-submit"]
+        let hint = app.staticTexts["Add a short description of what happened."]
+        XCTAssertTrue(hint.waitForExistence(timeout: 5))
+        XCTAssertFalse(send.isEnabled)
+        field.typeText(" ghost episode")
+        XCTAssertTrue(send.isEnabled)
+        XCTAssertFalse(hint.exists)
+    }
+
+    func testErrorDetailsOfferTheFormWithoutAutomaticallySubmittingOrLosingTheDraft() {
+        launch(arguments: ["--diagnostics-error-details"])
+        app.buttons["content-failure-details"].tap()
+        let field = messageField
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        app.buttons["diagnostics-enable-sharing"].tap()
+        app.buttons["Share Diagnostics"].tap()
+        let send = app.buttons["diagnostics-submit"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        XCTAssertFalse(send.isEnabled)
+        field.tap()
+        field.typeText("   ")
+        XCTAssertFalse(send.isEnabled)
+        field.typeText("The row never loaded")
+        XCTAssertTrue(send.isEnabled)
+        send.tap()
+        // The fixture does not start Sentry. A rejected handoff must allow retry.
+        XCTAssertTrue(app.staticTexts[
+            "Couldn't submit diagnostics. Check that Share Diagnostics is on and try again."
+        ].waitForExistence(timeout: 5))
+        XCTAssertTrue((field.value as? String)?.contains("The row never loaded") == true)
+        XCTAssertTrue(send.isEnabled)
+    }
+
+    func testTwoReportsCanBeSubmittedWithoutReopeningDetails() {
+        launch(arguments: ["--diagnostics-error-details", "--diagnostics-enabled", "--diagnostics-accept"])
+        app.buttons["content-failure-details"].tap()
+        let field = messageField
+        let send = app.buttons["diagnostics-submit"]
+        let confirmation = app.staticTexts["Diagnostics submitted for delivery. Thank you."]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        for note in ["Missing episode", "Playback failed again"] {
+            XCTAssertTrue(field.isEnabled)
+            XCTAssertFalse(send.isEnabled)
+            field.tap()
+            field.typeText(note)
+            XCTAssertFalse(confirmation.exists)
+            XCTAssertTrue(send.isEnabled)
+            send.tap()
+            XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+            XCTAssertFalse((field.value as? String)?.contains(note) == true)
+            XCTAssertFalse(send.isEnabled)
+        }
+    }
+
+    func testOnboardingInfoUsesNeutralThemeInk() throws {
+        for isLight in [false, true] {
+            launch(arguments: ["--diagnostics-onboarding"] + (isLight ? ["--light"] : []))
+            let info = app.buttons["About Diagnostic Sharing"]
+            XCTAssertTrue(info.waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertEqual(info.frame.width, 44, accuracy: 0.5)
+            XCTAssertEqual(info.frame.height, 44, accuracy: 0.5)
+            let repository = app.buttons["diagnostics-consent-repository"]
+            XCTAssertTrue(repository.isHittable)
+            XCTAssertEqual(repository.frame.height, 44, accuracy: 0.5)
+            try assertNeutralInk(info)
+            capture("onboarding-neutral-\(isLight ? "light" : "dark")")
+            tapInfoTargetEdge(info)
+            let done = app.buttons["Done"]
+            XCTAssertTrue(done.waitForExistence(timeout: 5))
+            capture("onboarding-information-neutral-\(isLight ? "light" : "dark")")
+            done.tap()
+            XCTAssertTrue(info.waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    func testOnboardingKeepsDisclosureInInformationWithoutChoosingConsent() {
+        for shares in [false, true] {
+            launch(arguments: ["--diagnostics-onboarding"])
+            let share = app.buttons["Share Diagnostics"]
+            let decline = app.buttons["Don't Share"]
+            XCTAssertTrue(share.waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertTrue(share.isHittable)
+            XCTAssertTrue(decline.isHittable)
+            XCTAssertTrue(app.staticTexts["Help improve Plozz?"].exists)
+            XCTAssertTrue(app.staticTexts[
+                "Send diagnostics when something goes wrong to help improve reliability and performance."
+            ].exists)
+            let disclosures = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "through Sentry"))
+            XCTAssertEqual(disclosures.count, 0)
+            let repository = app.buttons["diagnostics-consent-repository"]
+            XCTAssertEqual(repository.label, "GitHub repo")
+            let info = app.buttons["About Diagnostic Sharing"]
+            XCTAssertTrue(info.isHittable)
+            capture("onboarding-simple")
+            tapInfoTargetEdge(info)
+            XCTAssertTrue(app.staticTexts["Automatic Reports"].waitForExistence(timeout: 5))
+            XCTAssertEqual(disclosures.count, 2)
+            XCTAssertTrue(app.staticTexts[
+                "Sharing is optional. Change anytime in Settings > Help & Diagnostics."
+            ].exists)
+            XCTAssertTrue(app.buttons["privacy-policy-link"].exists)
+            capture("onboarding-information")
+            app.buttons["Done"].tap()
+            XCTAssertTrue(share.waitForExistence(timeout: 5))
+            XCTAssertTrue(decline.exists, "Reading details must not choose consent.")
+            (shares ? share : decline).tap()
+            let toggle = app.switches["diagnostics-sharing-toggle"]
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+            XCTAssertEqual(toggle.value as? String, shares ? "1" : "0")
+            XCTAssertEqual(app.staticTexts["diagnostics-submission-count"].label, "0")
+            app.terminate()
+        }
+    }
+
+    func testUnavailableBuildUsesNativeDisabledControlsAndExplainsWhy() {
+        launch(arguments: ["--diagnostics-unavailable"])
+        let send = app.buttons["diagnostics-submit"]
+        XCTAssertTrue(send.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(send.isEnabled)
+        XCTAssertTrue(app.buttons["diagnostics-information-button"].isEnabled)
+        XCTAssertFalse(app.switches["diagnostics-sharing-toggle"].isEnabled)
+        XCTAssertFalse(app.buttons["diagnostics-enable-sharing"].exists)
+        XCTAssertTrue(app.staticTexts["Diagnostic sharing is unavailable in this build."].exists)
+        XCTAssertEqual(app.staticTexts["diagnostics-submission-count"].label, "0")
+        capture("sharing-unavailable")
+    }
+
+    func testMessageSurvivesConsentWithoutSubmission() {
+        launch()
+        let message = messageField
+        XCTAssertTrue(message.waitForExistence(timeout: 10), app.debugDescription)
+        message.tap()
+        message.typeText("Search returned no matches")
+        app.buttons["diagnostics-enable-sharing"].tap()
+        let consent = app.buttons["Share Diagnostics"]
+        XCTAssertTrue(consent.waitForExistence(timeout: 5))
+        consent.tap()
+        let send = app.buttons["diagnostics-submit"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        XCTAssertTrue(send.isEnabled)
+        XCTAssertEqual(message.value as? String, "Search returned no matches")
+        XCTAssertEqual(app.staticTexts["diagnostics-submission-count"].label, "0")
+    }
+
+    func testBusyAndSubmittedActionsStayDisabled() {
+        for argument in ["--diagnostics-sending", "--diagnostics-submitted"] {
+            launch(arguments: [argument, "--diagnostics-enabled", "--diagnostics-with-message"])
+            let toggle = app.switches["diagnostics-sharing-toggle"]
+            XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+            XCTAssertEqual(toggle.value as? String, "1")
+            XCTAssertEqual(messageField.value as? String, "Search returned no matches")
+            let send = app.buttons["diagnostics-submit"]
+            XCTAssertTrue(send.waitForExistence(timeout: 5))
+            XCTAssertFalse(send.isEnabled)
+            XCTAssertTrue(app.buttons["diagnostics-information-button"].isEnabled)
+            XCTAssertEqual(app.staticTexts["diagnostics-submission-count"].label, "0")
+            app.terminate()
+        }
+    }
+
+    func testInformationExplainsSharingWithoutEnablingOrSending() {
+        launch()
+        let info = app.buttons["diagnostics-information-button"]
+        XCTAssertTrue(info.waitForExistence(timeout: 10))
+        XCTAssertEqual(info.frame.width, 44, accuracy: 0.5)
+        XCTAssertEqual(info.frame.height, 44, accuracy: 0.5)
+        let disclosures = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "through Sentry"))
+        XCTAssertEqual(disclosures.count, 0, "Detailed disclosures should not crowd the settings page.")
+        capture("sharing-standard-info")
+        tapInfoTargetEdge(info)
+        XCTAssertTrue(app.staticTexts["Automatic Reports"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Manual Reports"].exists)
+        XCTAssertEqual(disclosures.count, 2)
+        XCTAssertTrue(app.buttons["privacy-policy-link"].exists)
+        capture("sharing-information")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(info.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.switches["diagnostics-sharing-toggle"].value as? String, "0")
+        XCTAssertEqual(app.staticTexts["diagnostics-submission-count"].label, "0")
+    }
+
+    private func tapInfoTargetEdge(_ info: XCUIElement) {
+        // Exercise the target near its top edge, not just the glyph.
+        info.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .withOffset(CGVector(dx: 0, dy: -21))
+            .tap()
+    }
+
+    private func launch(arguments: [String] = []) {
+        app.launchArguments = ["--diagnostics-sharing-fixture", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
+        app.launch()
+    }
+
+    private var messageField: XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "diagnostics-message").firstMatch
+    }
+
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "diagnostics-\(name)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
