@@ -1,0 +1,73 @@
+name: FramePlay native source and iOS build
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/frameplay-native.yml'
+      - 'tools/import-plozz.sh'
+      - 'tools/brand-plozz.py'
+      - 'native/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: frameplay-native-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      revision: ${{ steps.import.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Import complete pinned Plozz source and apply FramePlay identity
+        id: import
+        shell: bash
+        run: |
+          bash tools/import-plozz.sh
+          git add native
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Import complete Plozz standalone app with FramePlay branding'
+            git push origin HEAD:main
+          fi
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  ios:
+    needs: source
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.source.outputs.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Show Apple toolchain
+        run: xcodebuild -version
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+      - name: Build unsigned FramePlay iPhone and iPad app
+        id: build
+        working-directory: native/Plozz
+        run: bash tools/build-unsigned-ipa.sh ios
+      - name: Save unsigned app and provenance
+        uses: actions/upload-artifact@v7
+        with:
+          name: FramePlay-iOS-unsigned
+          path: |
+            ${{ steps.build.outputs.ipa_path }}
+            ${{ steps.build.outputs.receipt_path }}
+          if-no-files-found: error
+          retention-days: 7
+      - name: Save build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: FramePlay-iOS-diagnostics
+          path: native/Plozz/.build/unsigned-ipa/ios/run-*/*.log
+          if-no-files-found: ignore
+          retention-days: 7
