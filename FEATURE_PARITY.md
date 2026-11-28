@@ -6,7 +6,7 @@ FramePlay retains the complete Plozz native app at upstream revision 5e7e0a46251
 
 ## Verification status
 
-The unsigned iOS compile succeeded in Actions run 46094056038. This establishes compilation and packaging only. Device playback, AirPlay, PiP, offline operation, provider interoperability and cross-device sync remain unverified.
+The FramePlay layout and online-metadata native iOS compile succeeded in Actions run 46110614948. Focused simulator checks passed in run 46111569160 after correcting URL-path normalization in two request assertions. Those checks cover phone/tablet layout geometry and nonblank rendering, sleep/repeat state, the feature catalogue, MDBList matching/auth/rate-limit fixtures and rating scales. This is compilation, packaging and focused fixture coverage only. Device playback, live API accounts, real-library matching, AirPlay, PiP, offline operation, provider interoperability and cross-device sync remain unverified.
 
 The current unsigned self-build deliberately has empty capability entitlements. iCloud sync, push, associated domains and shared Apple TV Top Shelf are not enabled in that artifact. Their source is retained. A signed FramePlay build needs its own Apple registrations and runtime identifiers. The original maintainer's CloudKit container and App Group cannot be reused as FramePlay infrastructure.
 
@@ -49,3 +49,7 @@ This inventory follows the imported Plozz README and source. Every row is retain
 ## Design decision
 
 The next native presentation change can use the earlier FramePlay layout as its visual reference or a new layout. Preserve the complete native feature implementation in either case. Do not replace native feature screens with the PWA's smaller controls, and do not label source presence or a successful compile as a tested feature.
+
+## FramePlay online metadata adaptation
+
+MDBList is an optional direct HTTPS provider for posters, backdrops, title descriptions and ratings using the user's own Keychain-stored key. Settings → Metadata Providers exposes save, verify and removal controls. Exact external IDs precede conservative title/year matching. Cast/crew rows, character names, actor pages and existing TMDB enrichment remain in place; movie cast requires an appropriate configured source or TMDB token. Share artwork/NFO reads are off by default, with an optional switch retaining upstream sidecar support. See [the native setup guide](FRAMEPLAY_IOS.md).
