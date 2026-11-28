@@ -4,10 +4,7 @@ FramePlay is an iPhone-first media player. This repository contains its installa
 
 ## Playback
 
-Home includes Apple's Advanced HLS trailer in two modes.
-
-- Fixed UHD selects the highest peak-bandwidth Dolby Vision Profile 5 variant in Apple’s supplied master. It advertises 3840 × 2160, 23.976 fps, 37,409,767 bits/s peak bandwidth and Dolby Digital Plus with Atmos (JOC).
-- Adaptive uses the original Apple master and lets Safari select renditions automatically.
+Both Apple showcase entries use the full adaptive master. The browser chooses a compatible video and audio rendition, and adjusts quality for the connection. HLS.js uses Media Capabilities checks where available. The player reports current video dimensions beside Auto. A 4K rendition is available when supported, without a cap based on the player window size.
 
 Video bitstream, HDR rendering and Atmos output are separate checks. The player displays browser-reported video dimensions. Verify HDR and Atmos with the device and playback chain. Sample video and preview frames are sourced from [Apple's developer playback example](https://developer.apple.com/streaming/examples/advanced-stream-dv-atmos.html).
 
@@ -60,3 +57,42 @@ For local development, serve the static files from the repository with any stati
 HLS.js 1.7.4 supplies HLS playback through Media Source Extensions when native HLS is unavailable. Its bundled MIT licence is in dist/vendor/hls-LICENSE.txt. The adaptive Apple cinema trailer can select compatible renditions. Fixed Dolby Vision and Atmos decoding depend on the operating system, browser, installed decoders and hardware.
 
 The fullscreen button expands the inner player with its custom controls. Escape exits fullscreen. When focus is on the player background, F toggles fullscreen, Space toggles playback and the left/right arrows skip. Controls retain their normal keyboard behaviour.
+
+## Automatic quality and alternate versions
+
+HLS master playlists should include all available video and audio renditions. Safari and other native HLS players manage adaptation directly. The HLS.js path uses automatic bitrate selection and capability checks.
+
+A catalogue item can optionally include a sources array for separate versions of the same video. Adaptive masters are preferred. For progressive versions with complete video and optional audio metadata, Media Capabilities checks exclude reported unsupported versions and prefer smooth playback, then higher resolution. If capability checks are unavailable or inconclusive, playback is attempted. A failed version advances to the next candidate at the current playback position. Checks from a closed or replaced player cannot start a stale video.
+
+~~~json
+"sources": [
+  {
+    "url": "movie-4k.mp4",
+    "video": {
+      "contentType": "video/mp4; codecs=\"hvc1.2.4.L150.B0\"",
+      "width": 3840,
+      "height": 2160,
+      "bitrate": 18000000,
+      "framerate": 24
+    },
+    "audio": {
+      "contentType": "audio/mp4; codecs=\"mp4a.40.2\"",
+      "channels": "2",
+      "bitrate": 160000,
+      "samplerate": 48000
+    }
+  },
+  {
+    "url": "movie-1080p.mp4",
+    "video": {
+      "contentType": "video/mp4; codecs=\"avc1.640028\"",
+      "width": 1920,
+      "height": 1080,
+      "bitrate": 6000000,
+      "framerate": 24
+    }
+  }
+]
+~~~
+
+A single fixed file supplies one version. Automatic quality does not create new encodes or transcode unsupported files in the browser. Supply alternate versions or an adaptive stream from the media server.

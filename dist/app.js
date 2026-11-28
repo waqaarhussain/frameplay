@@ -1,3 +1,4 @@
+import { rankSources } from './quality.js';
 import { elapsed, httpsUrl, mediaItem, subtitleVtt } from './library.js';
 
 const $ = selector => document.querySelector(selector);
@@ -10,9 +11,9 @@ const defaults = { rewind: 15, forward: 30, gestures: true, resume: true, thumb:
 const settings = { ...defaults, ...get('settings', {}) };
 const art = new URL('sample-art.jpg', location.href).href;
 const samples = [
-  { id: 'dolby-2160', title: 'Dolby Vision showcase', url: new URL('apple-dolby-2160.m3u8', location.href).href,
-    poster: art, backdrop: art, kind: 'sample', label: '4K UHD · Dolby Vision · Atmos',
-    description: 'Experience Apple’s cinema trailer in 4K Dolby Vision, with Dolby Atmos audio and multilingual subtitles.' },
+  { id: 'dolby-2160', title: 'Dolby Vision showcase', url: 'https://devstreaming-cdn.apple.com/videos/streaming/examples/adv_dv_atmos/main.m3u8',
+    poster: art, backdrop: art, kind: 'sample', label: 'Auto · up to 4K Dolby Vision',
+    description: 'Experience Apple’s cinema trailer in 4K Dolby Vision, with compatible audio and multilingual subtitles. Quality adjusts automatically for your device.' },
   { id: 'dolby-auto', title: 'Apple cinema trailer', kind: 'sample', poster: art, backdrop: art,
     url: 'https://devstreaming-cdn.apple.com/videos/streaming/examples/adv_dv_atmos/main.m3u8',
     label: 'Adaptive HLS · up to 4K', description: 'Apple’s original master playlist lets the device choose the best available video and audio rendition.' },
@@ -34,6 +35,7 @@ const player = $('#player');
 const video = $('#video');
 const playerContent = $('#player-content');
 let hlsEngine = null;
+let playbackSession = null;
 const seek = $('#seek');
 const status = $('#player-status');
 let editing;
@@ -322,6 +324,7 @@ form.onsubmit = event => {
   event.preventDefault();
   try {
     const input = Object.fromEntries(new FormData(form));
+    if (editing?.url === input.url) input.sources = editing.sources;
     const id = editing?.id || crypto.randomUUID();
     const file = input.file?.size ? input.file : null;
     const existingFile = files.get(id)?.blob;
@@ -411,7 +414,7 @@ async function loadRemoteSubtitle(url) {
 }
 
 function remember(force = false) {
-  if (!active || active.blob || !Number.isFinite(video.duration) || !video.duration) return;
+  if (!playbackSession?.started || !active || active.blob || !Number.isFinite(video.duration) || !video.duration) return;
   if (!force && Math.abs(video.currentTime - lastSaved) < 5) return;
   if (!video.currentTime && lastSaved < 0) return;
   const time = video.ended ? 0 : video.currentTime;
@@ -421,8 +424,9 @@ function remember(force = false) {
 }
 
 function tryPlay() {
+  const session = playbackSession;
   video.play().catch(error => {
-    if (error.name === 'NotAllowedError' && player.open) status.textContent = 'Tap Play to start.';
+    if (error.name === 'NotAllowedError' && player.open && playbackSession === session) status.textContent = 'Tap Play to start.';
   });
 }
 
@@ -444,7 +448,7 @@ function play(item) {
   seek.value = '0';
   updateTimeline(0);
   video.playbackRate = Number($('#speed').value);
-  startPlayback(item);
+  preparePlayback(item);
   if (item.subtitle) loadRemoteSubtitle(item.subtitle);
 }
 
@@ -467,7 +471,7 @@ function updatePlayback() {
 function playbackStatus() {
   if (!active || video.error || !video.videoWidth) return;
   const dimensions = video.videoWidth + ' × ' + video.videoHeight;
-  status.textContent = dimensions + ' reported by the player' +
+  status.textContent = 'Auto · ' + dimensions + ' currently playing' +
     (active.kind === 'sample' ? ' · HDR and Atmos output depend on the device.' : '');
 }
 
@@ -475,8 +479,9 @@ video.onresize = playbackStatus;
 video.onloadedmetadata = () => {
   if (!active) return;
   seek.disabled = !Number.isFinite(video.duration) || video.duration <= 0;
-  const previous = progress[active.id]?.time;
-  if (settings.resume && previous > 0 && previous < video.duration - 2) video.currentTime = previous;
+  const previous = playbackSession?.resumeTime ?? (settings.resume ? progress[active.id]?.time : 0);
+  if (previous > 0 && previous < video.duration - 2) video.currentTime = previous;
+  if (playbackSession) playbackSession.resumeTime = null;
   updateTimeline();
   playbackStatus();
   renderTracks();
@@ -494,14 +499,13 @@ video.onplay = updatePlayback;
 video.onplaying = playbackStatus;
 video.onended = () => { updatePlayback(); remember(true); };
 video.onerror = () => {
-  if (!active || hlsEngine) return;
-  status.textContent = active.id === 'dolby-2160'
-    ? 'This device could not decode the fixed Dolby Vision stream. Try the Apple cinema trailer for adaptive playback.'
-    : 'Could not play this video. Check the URL and whether the browser supports its video and audio codecs.';
+  if (!active || hlsEngine || !playbackSession?.started) return;
+  nextSource(playbackSession, 'This device could not play the available versions. A compatible version is needed from your media server.');
 };
 player.onclose = () => {
   remember(true);
   active = null;
+  playbackSession = null;
   destroyHls();
   playerContent.classList.remove('expanded');
   updateFullscreenButton();
@@ -847,24 +851,29 @@ function destroyHls() {
   previous?.destroy();
 }
 
-function startPlayback(item) {
-  const url = item.blob || item.url;
+function startPlayback(session) {
+  if (playbackSession !== session || !player.open) return;
+  session.started = false;
+  destroyHls();
+  const item = session.item;
+  const url = session.sources[session.index].url;
   const isHls = !item.blob && new URL(url).pathname.toLowerCase().endsWith('.m3u8');
   const Hls = window.Hls;
   const nativeHls = video.canPlayType('application/vnd.apple.mpegurl');
   const preferNative = Boolean(nativeHls);
   if (!isHls || preferNative) {
+    session.started = true;
     video.src = url;
     tryPlay();
     return;
   }
   if (!Hls?.isSupported()) {
-    status.textContent = 'This browser cannot play HLS streams. Try an MP4 file or a browser with Media Source support.';
+    nextSource(session, 'This browser cannot play the available streams. Provide a compatible MP4 version.');
     return;
   }
   video.removeAttribute('src');
   video.load();
-  const engine = new Hls({ enableWorker: true });
+  const engine = new Hls({ enableWorker: true, useMediaCapabilities: true, capLevelToPlayerSize: false });
   hlsEngine = engine;
   let mediaRecoveryAttempted = false;
   engine.on(Hls.Events.MEDIA_ATTACHED, () => {
@@ -887,11 +896,56 @@ function startPlayback(item) {
       return;
     }
     destroyHls();
-    status.textContent = data.type === Hls.ErrorTypes.NETWORK_ERROR
+    const message = data.type === Hls.ErrorTypes.NETWORK_ERROR
       ? 'The stream could not be loaded (' + data.details + '). Check the connection and cross-origin access to playlists and segments.'
-      : item.id === 'dolby-2160'
-        ? 'This PC could not decode the fixed Dolby Vision stream. Try the Apple cinema trailer for adaptive playback.'
-        : 'This browser could not decode the stream. Try a compatible H.264/AAC rendition.';
+      : 'This device could not decode the available stream. A compatible version is needed from your media server.';
+    nextSource(session, message);
   });
+  session.started = true;
   engine.attachMedia(video);
+}
+
+async function preparePlayback(item) {
+  const session = { item, sources: [], index: 0, resumeTime: null, started: false };
+  playbackSession = session;
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  status.textContent = 'Checking playback support…';
+  const candidates = item.blob ? [{ url: item.blob }] : [
+    ...(item.sources || []), { url: item.url }
+  ];
+  // Older saved showcase entries used a fixed rendition. Upgrade them to the master.
+  if (item.id === 'dolby-2160') {
+    candidates.splice(0, candidates.length, {
+      url: 'https://devstreaming-cdn.apple.com/videos/streaming/examples/adv_dv_atmos/main.m3u8'
+    });
+  }
+  try {
+    session.sources = item.blob ? candidates : await rankSources(candidates, navigator.mediaCapabilities);
+    if (playbackSession !== session || !player.open) return;
+    if (!session.sources.length) {
+      status.textContent = 'This device reports no compatible version. Your media server needs to provide a supported format.';
+      return;
+    }
+    status.textContent = 'Auto quality · loading the best available version…';
+    startPlayback(session);
+  } catch {
+    if (playbackSession === session) status.textContent = 'Could not check playback support. Check the media source.';
+  }
+}
+
+function nextSource(session, message) {
+  if (playbackSession !== session || !player.open) return;
+  session.resumeTime = Number.isFinite(video.currentTime) && video.currentTime > 0
+    ? video.currentTime : session.resumeTime;
+  if (++session.index < session.sources.length) {
+    status.textContent = 'Switching to a compatible version…';
+    startPlayback(session);
+  } else {
+    session.started = false;
+    destroyHls();
+    video.pause();
+    status.textContent = message;
+  }
 }
