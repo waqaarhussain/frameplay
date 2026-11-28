@@ -1,0 +1,262 @@
+diff --git a/Sources/CoreModels/MetadataProvenance.swift b/Sources/CoreModels/MetadataProvenance.swift
+index a7444ab..c2d05d5 100644
+--- a/Sources/CoreModels/MetadataProvenance.swift
++++ b/Sources/CoreModels/MetadataProvenance.swift
+@@ -18,6 +18,7 @@ public struct MetadataSource: RawRepresentable, Codable, Hashable, Sendable {
+     public static let localArtwork = Self(rawValue: "localArtwork")
+     public static let generated = Self(rawValue: "generated")
+     public static let tvdb = Self(rawValue: "tvdb")
++    public static let mdblist = Self(rawValue: "mdblist")
+     public static let tmdb = Self(rawValue: "tmdb")
+     public static let anilist = Self(rawValue: "anilist")
+     public static let tvmaze = Self(rawValue: "tvmaze")
+diff --git a/Sources/CoreModels/MetadataSourceAttribution.swift b/Sources/CoreModels/MetadataSourceAttribution.swift
+index fdde025..2d16a99 100644
+--- a/Sources/CoreModels/MetadataSourceAttribution.swift
++++ b/Sources/CoreModels/MetadataSourceAttribution.swift
+@@ -48,13 +48,14 @@ public struct MetadataSourceAttribution: Sendable, Equatable, Identifiable {
+     public static let all: [MetadataSourceAttribution] = orderedSources.compactMap { table[$0] }
+ 
+     private static let orderedSources: [MetadataSource] = [
+-        .tvdb, .tmdb, .anilist, .mal, .tvmaze, .kitsu, .omdb,
++        .mdblist, .tvdb, .tmdb, .anilist, .mal, .tvmaze, .kitsu, .omdb,
+         .wikidata, .wikipedia, .musicbrainz, .deezer,
+     ]
+ 
+     private static let table: [MetadataSource: MetadataSourceAttribution] = {
+         var map: [MetadataSource: MetadataSourceAttribution] = [:]
+         func add(_ attribution: MetadataSourceAttribution) { map[attribution.source] = attribution }
++        add(.init(source: .mdblist, name: "MDBList", notice: "Movie and TV metadata and artwork supplied by MDBList.", url: URL(string: "https://mdblist.com")))
+         add(.init(
+             source: .tvdb,
+             name: "TheTVDB",
+diff --git a/Sources/MetadataKit/MetadataProviderConfig.swift b/Sources/MetadataKit/MetadataProviderConfig.swift
+index df0b36a..78ad5df 100644
+--- a/Sources/MetadataKit/MetadataProviderConfig.swift
++++ b/Sources/MetadataKit/MetadataProviderConfig.swift
+@@ -55,11 +55,18 @@ public enum TMDbAccess: Sendable, Equatable {
+ /// build time. Every external provider remains optional and has fallbacks.
+ public struct MetadataProviderConfig: Sendable {
+     public var tmdb: TMDbAccess
++    public var mdblistKey: String? = nil
+ 
+     public init(tmdb: TMDbAccess) {
+         self.tmdb = tmdb
+     }
+ 
++    public func withMDBListKey(_ key: String?) -> Self {
++        var copy = self
++        copy.mdblistKey = key?.trimmingCharacters(in: .whitespacesAndNewlines)
++        return copy
++    }
++
+     /// Reads configuration from the app's Info.plist. A `TMDBProxyBaseURL` wins
+     /// when configured; otherwise the bundled `TMDBBearerToken` is honored; with
+     /// neither, the TMDb tier is disabled and the keyless providers carry the app.
+diff --git a/Sources/MetadataKit/ProductionMetadataProviders.swift b/Sources/MetadataKit/ProductionMetadataProviders.swift
+index e958cc3..3def538 100644
+--- a/Sources/MetadataKit/ProductionMetadataProviders.swift
++++ b/Sources/MetadataKit/ProductionMetadataProviders.swift
+@@ -14,7 +14,7 @@ public enum ProductionMetadataProviders {
+     /// The sources in the default provider set, in construction order. Used to build
+     /// the default ``MetadataProviderRuntime`` breaker map and to order diagnostics.
+     public static let defaultSources: [MetadataSource] = [
+-        .tvdb, .tmdb, .anilist, .tvmaze, .kitsu, .wikidata, .wikipedia,
++        .mdblist, .tvdb, .tmdb, .anilist, .tvmaze, .kitsu, .wikidata, .wikipedia,
+     ]
+ 
+     /// The default provider set. Wikidata and Wikipedia artwork are idle-only;
+@@ -36,6 +36,7 @@ public enum ProductionMetadataProviders {
+         breakerRegistry: ProviderBreakerRegistry? = nil
+     ) -> [any MetadataEnrichmentProvider] {
+         let providers: [any MetadataEnrichmentProvider] = [
++            MDBListEnrichmentProvider(key: providerConfig.mdblistKey),
+             TVDBEnrichmentProvider(client: TVDBClient(config: tvdbConfig)),
+             TMDbEnrichmentProvider(provider: TMDbMetadataProvider(access: providerConfig.tmdb)),
+             AniListEnrichmentProvider(client: AniListArtworkProvider()),
+@@ -79,7 +80,7 @@ public enum ProductionMetadataProviders {
+     /// credentialed today; every other source stays `nil` so its namespaces are
+     /// byte-identical to pre-Step-9.
+     static func credentialID(for source: MetadataSource, providerConfig: MetadataProviderConfig) -> String? {
+-        source == .tmdb ? providerConfig.tmdb.credentialID : nil
++        source == .mdblist ? providerConfig.mdblistKey.map(TMDbAccess.credentialID(forToken:)) : (source == .tmdb ? providerConfig.tmdb.credentialID : nil)
+     }
+ 
+     /// A pipeline wired with the production provider set (each result-cached under its
+diff --git a/Sources/MetadataKit/MetadataEnrichmentConfig.swift b/Sources/MetadataKit/MetadataEnrichmentConfig.swift
+index b80dd4a..6aa3d9a 100644
+--- a/Sources/MetadataKit/MetadataEnrichmentConfig.swift
++++ b/Sources/MetadataKit/MetadataEnrichmentConfig.swift
+@@ -61,7 +61,7 @@ public struct MetadataEnrichmentConfig: Sendable {
+     /// then TMDb artwork, the keyless anime/TV sources, and the factual/last-mile
+     /// fallbacks and isolated extras last.
+     public static let defaultBaseOrder: [MetadataSource] = [
+-        .tvdb, .tmdb, .anilist, .tvmaze, .kitsu, .wikidata, .wikipedia, .omdb, .deezer, .musicbrainz,
++        .mdblist, .tvdb, .tmdb, .anilist, .tvmaze, .kitsu, .wikidata, .wikipedia, .omdb, .deezer, .musicbrainz,
+     ]
+ 
+     /// Whether `source` participates in enrichment (not disabled).
+@@ -87,7 +87,7 @@ public struct MetadataEnrichmentConfig: Sendable {
+         let ruled = priority.sources(for: Self.ruleField(for: field), context: context)
+         var ordered: [MetadataSource] = []
+         var seen: Set<MetadataSource> = []
+-        for source in ruled + order where seen.insert(source).inserted {
++        for source in [.mdblist] + ruled + order where seen.insert(source).inserted {
+             ordered.append(source)
+         }
+         return ordered.filter { !disabledSources.contains($0) }
+diff --git a/Sources/AppRuntime/DetailMetadataRuntime.swift b/Sources/AppRuntime/DetailMetadataRuntime.swift
+index f87eebe..7b90659 100644
+--- a/Sources/AppRuntime/DetailMetadataRuntime.swift
++++ b/Sources/AppRuntime/DetailMetadataRuntime.swift
+@@ -7,7 +7,7 @@ public extension DetailMetadataResolver {
+     static let household: DetailMetadataResolver = {
+         let keys = TMDBUserKeyStore(secureStore: KeychainStore(service: "com.plozz.app.household"))
+         return DetailMetadataResolver(providerConfig: {
+-            MetadataProviderConfig.resolved().withUserToken(keys.load())
++            MetadataProviderConfig.resolved().withMDBListKey(MDBListKeyStore(secureStore: KeychainStore(service: "com.frameplay.metadata")).load()).withUserToken(keys.load())
+         })
+     }()
+ }
+diff --git a/Sources/AppRuntime/DiscoverRuntime.swift b/Sources/AppRuntime/DiscoverRuntime.swift
+index 4faedbf..a0f073d 100644
+--- a/Sources/AppRuntime/DiscoverRuntime.swift
++++ b/Sources/AppRuntime/DiscoverRuntime.swift
+@@ -68,7 +68,7 @@ public enum DiscoverRuntime {
+         _ feed: DiscoverFeed, page: Int, language: String,
+         configurationLoader: @escaping @Sendable () -> MetadataProviderConfig = {
+             let keys = TMDBUserKeyStore(secureStore: KeychainStore(service: "com.plozz.app.household"))
+-            return MetadataProviderConfig.resolved().withUserToken(keys.load())
++            return MetadataProviderConfig.resolved().withMDBListKey(MDBListKeyStore(secureStore: KeychainStore(service: "com.frameplay.metadata")).load()).withUserToken(keys.load())
+         },
+         browse: @escaping @Sendable (DiscoverFeed, Int, String, MetadataProviderConfig) async throws -> DiscoverPage = {
+             try await TMDbDiscoveryProvider(access: $3.tmdb).browse($0, page: $1, language: $2)
+diff --git a/Sources/AppRuntime/HeroDiscoveryRuntime.swift b/Sources/AppRuntime/HeroDiscoveryRuntime.swift
+index f0a2576..87b05e9 100644
+--- a/Sources/AppRuntime/HeroDiscoveryRuntime.swift
++++ b/Sources/AppRuntime/HeroDiscoveryRuntime.swift
+@@ -347,7 +347,7 @@ public struct HeroDiscoveryRuntime: Sendable {
+         _ request: HeroDiscoveryRequest, sources: [HeroDiscoverySource]
+     ) async -> [MediaItem] {
+         await productionCandidates(request, sources: sources, configurationLoader: {
+-            let config = MetadataProviderConfig.resolved()
++            let config = MetadataProviderConfig.resolved().withMDBListKey(MDBListKeyStore(secureStore: KeychainStore(service: "com.frameplay.metadata")).load())
+             guard sources.contains(.tmdb) else { return config }
+             let store = TMDBUserKeyStore(
+                 secureStore: KeychainStore(service: "com.plozz.app.household")
+diff --git a/Sources/AppRuntime/MediaShareRuntime.swift b/Sources/AppRuntime/MediaShareRuntime.swift
+index 3e63933..d5e21ae 100644
+--- a/Sources/AppRuntime/MediaShareRuntime.swift
++++ b/Sources/AppRuntime/MediaShareRuntime.swift
+@@ -218,7 +218,7 @@ public final class DefaultMediaShareRuntime: MediaShareRuntime {
+             secureStore: KeychainStore(service: "com.plozz.app.household")
+         )
+         let providerConfig: @Sendable () -> MetadataProviderConfig = {
+-            MetadataProviderConfig.resolved().withUserToken(tmdbKeyStore.load())
++            MetadataProviderConfig.resolved().withMDBListKey(MDBListKeyStore(secureStore: KeychainStore(service: "com.frameplay.metadata")).load()).withUserToken(tmdbKeyStore.load())
+         }
+         let coordinator = ShareCatalogCoordinator(
+             artworkCacheLifecycle: artworkCacheLifecycle,
+diff --git a/Sources/AppRuntime/PublicMetaDBCatalogResolver.swift b/Sources/AppRuntime/PublicMetaDBCatalogResolver.swift
+index 58fac76..aa6e3b0 100644
+--- a/Sources/AppRuntime/PublicMetaDBCatalogResolver.swift
++++ b/Sources/AppRuntime/PublicMetaDBCatalogResolver.swift
+@@ -31,7 +31,7 @@ public enum PublicMetaDBCatalogResolver {
+ 
+     private static func configuredAccess() async -> TMDbAccess {
+         let configuration = Task.detached(priority: .utility) {
+-            MetadataProviderConfig.resolved().withUserToken(
++            MetadataProviderConfig.resolved().withMDBListKey(MDBListKeyStore(secureStore: KeychainStore(service: "com.frameplay.metadata")).load()).withUserToken(
+                 TMDBUserKeyStore(secureStore: KeychainStore(service: "com.plozz.app.household")).load()
+             )
+         }
+diff --git a/Sources/AppShelliOS/PlozziOSMetadataSettingsView.swift b/Sources/AppShelliOS/PlozziOSMetadataSettingsView.swift
+index da72812..6776bac 100644
+--- a/Sources/AppShelliOS/PlozziOSMetadataSettingsView.swift
++++ b/Sources/AppShelliOS/PlozziOSMetadataSettingsView.swift
+@@ -61,6 +61,7 @@ struct PlozziOSMetadataSettingsView: View {
+                     .accessibilityIdentifier("metadata-artwork-preferences")
+                 }
+             }
++            FramePlayMetadataSettings()
+             tmdbSection
+             diagnosticsSection
+         }
+@@ -111,7 +112,7 @@ struct PlozziOSMetadataSettingsView: View {
+         } footer: {
+             VStack(alignment: .leading, spacing: 4) {
+                 Text(providers.settings.orderMode == .recommended
+-                    ? "Plozz picks the best source for each field automatically."
++                    ? "FramePlay picks the best source for each field automatically."
+                     : "Drag providers to set priority. Anything below the line is turned off.")
+             }
+         }
+diff --git a/Sources/ProviderShare/ShareLocalMetadataEnricher.swift b/Sources/ProviderShare/ShareLocalMetadataEnricher.swift
+index fb23c38..f788d01 100644
+--- a/Sources/ProviderShare/ShareLocalMetadataEnricher.swift
++++ b/Sources/ProviderShare/ShareLocalMetadataEnricher.swift
+@@ -63,6 +63,7 @@ actor ShareLocalMetadataEnricher {
+         maxItems: Int,
+         maxDuration: Duration
+     ) async -> ShareEnrichmentSliceResult {
++        guard FramePlayMetadataPreferences.usesShareArtwork else { return .init(attempted: 0, hasMore: false) }
+         if isRunning { return ShareEnrichmentSliceResult(attempted: 0, hasMore: true) }
+         isRunning = true
+         defer { isRunning = false }
+@@ -104,6 +105,7 @@ actor ShareLocalMetadataEnricher {
+     /// bounded by `ShareCatalogStore.maxLocalAttempts`), so the caller never
+     /// hangs the opened item indefinitely regardless of outcome.
+     func resolveOne(itemID: String) async -> ShareLocalMetadataOutcome {
++        guard FramePlayMetadataPreferences.usesShareArtwork else { return .noPendingWork }
+         if Task.isCancelled { return .cancelled }
+         if await store.rematerializeLocalMetadataIfNeeded(
+             itemID: itemID,
+diff --git a/Sources/ProviderShare/ShareLocalArtworkProbeWorker.swift b/Sources/ProviderShare/ShareLocalArtworkProbeWorker.swift
+index b29b46a..7412f50 100644
+--- a/Sources/ProviderShare/ShareLocalArtworkProbeWorker.swift
++++ b/Sources/ProviderShare/ShareLocalArtworkProbeWorker.swift
+@@ -131,6 +131,7 @@ actor ShareLocalArtworkProbeWorker {
+         maxItems: Int,
+         maxDuration: Duration
+     ) async -> ShareEnrichmentSliceResult {
++        guard FramePlayMetadataPreferences.usesShareArtwork else { return .init(attempted: 0, hasMore: false) }
+         guard !isRunning else { return .init(attempted: 0, hasMore: true) }
+         isRunning = true
+         defer { isRunning = false }
+diff --git a/Sources/ProviderShare/LocalArtworkRepository.swift b/Sources/ProviderShare/LocalArtworkRepository.swift
+index 243ce1d..8d40e41 100644
+--- a/Sources/ProviderShare/LocalArtworkRepository.swift
++++ b/Sources/ProviderShare/LocalArtworkRepository.swift
+@@ -129,6 +129,7 @@ struct LocalArtworkRepository {
+     }
+ 
+     func resolve(catalogArtworkID: String) -> ResolvedLocalArtworkFile? {
++        guard FramePlayMetadataPreferences.usesShareArtwork else { return nil }
+         var result: ResolvedLocalArtworkFile?
+         connection.query("""
+         SELECT rel_path,fingerprint,scan_generation_bound,last_scan
+diff --git a/Sources/ProviderShare/CatalogReadQueries.swift b/Sources/ProviderShare/CatalogReadQueries.swift
+index c2d8e30..fb5ff47 100644
+--- a/Sources/ProviderShare/CatalogReadQueries.swift
++++ b/Sources/ProviderShare/CatalogReadQueries.swift
+@@ -1905,6 +1905,7 @@ struct CatalogReadQueries {
+     }
+ 
+     private func localMetadataRows(itemIDs: [String]) -> [String: [MetadataField: ShareCatalogReadProjection.LocalFieldRow]] {
++        guard FramePlayMetadataPreferences.usesShareArtwork else { return [:] }
+         guard !itemIDs.isEmpty, db != nil else { return [:] }
+         var out: [String: [MetadataField: ShareCatalogReadProjection.LocalFieldRow]] = [:]
+         forEachQueryBatch(itemIDs) { batch in
+diff --git a/Sources/ProviderShare/ShareEnricher.swift b/Sources/ProviderShare/ShareEnricher.swift
+index 63e2485..10039aa 100644
+--- a/Sources/ProviderShare/ShareEnricher.swift
++++ b/Sources/ProviderShare/ShareEnricher.swift
+@@ -70,7 +70,7 @@ actor ShareEnricher {
+     /// v18: cast. A share's detail page had no cast at all — the record had no
+     /// field for it, so no provider was ever asked — while a Jellyfin/Plex copy of
+     /// the same show showed a full one.
+-    static let version = 18
++    static let version = 19
+ 
+     private let store: ShareCatalogStore
+     private let resolver: ShareMetadataResolving

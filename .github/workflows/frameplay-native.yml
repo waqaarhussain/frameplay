@@ -8,6 +8,7 @@ on:
       - 'tools/brand-plozz.py'
       - 'tools/frameplay-icon.py'
       - 'tools/frameplay-native-layout.patch'
+      - 'tools/frameplay-metadata.patch'
       - 'native/**'
   workflow_dispatch:
 permissions:
@@ -38,6 +39,14 @@ jobs:
             echo 'FramePlay native layout already applied.'
           else
             echo 'Native layout overlay does not match the pinned source.' >&2
+            exit 1
+          fi
+          if git apply --check --directory=native/Plozz tools/frameplay-metadata.patch; then
+            git apply --directory=native/Plozz tools/frameplay-metadata.patch
+          elif git apply --reverse --check --directory=native/Plozz tools/frameplay-metadata.patch; then
+            echo 'FramePlay metadata integration already applied.'
+          else
+            echo 'Metadata overlay does not match the pinned source.' >&2
             exit 1
           fi
           python3 tools/frameplay-icon.py native/Plozz/App/PlozziOS/Assets.xcassets/AppIcon.appiconset/PlozzAppIcon.png
@@ -134,6 +143,7 @@ jobs:
             -destination "platform=iOS Simulator,id=$FRAMEPLAY_SIMULATOR" \
             -destination-timeout 120 \
             -only-testing:PlozziOSPresentationTests/FramePlayPresentationTests \
+              -only-testing:PlozziOSPresentationTests/FramePlayMDBListTests \
             -resultBundlePath .build/FramePlay-native-ui.xcresult \
             CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM= \
             2>&1 | tee .build/frameplay-ci/presentation.log
