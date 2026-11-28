@@ -68,7 +68,7 @@ public enum DiscoverRuntime {
         _ feed: DiscoverFeed, page: Int, language: String,
         configurationLoader: @escaping @Sendable () -> MetadataProviderConfig = {
             let keys = TMDBUserKeyStore(secureStore: KeychainStore(service: "com.plozz.app.household"))
-            return MetadataProviderConfig.resolved().withUserToken(keys.load())
+            return MetadataProviderConfig.resolved().withMDBListKey(MDBListKeyStore(secureStore: KeychainStore(service: "com.frameplay.metadata")).load()).withUserToken(keys.load())
         },
         browse: @escaping @Sendable (DiscoverFeed, Int, String, MetadataProviderConfig) async throws -> DiscoverPage = {
             try await TMDbDiscoveryProvider(access: $3.tmdb).browse($0, page: $1, language: $2)

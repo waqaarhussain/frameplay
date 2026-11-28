@@ -14,7 +14,7 @@ public enum ProductionMetadataProviders {
     /// The sources in the default provider set, in construction order. Used to build
     /// the default ``MetadataProviderRuntime`` breaker map and to order diagnostics.
     public static let defaultSources: [MetadataSource] = [
-        .tvdb, .tmdb, .anilist, .tvmaze, .kitsu, .wikidata, .wikipedia,
+        .mdblist, .tvdb, .tmdb, .anilist, .tvmaze, .kitsu, .wikidata, .wikipedia,
     ]
 
     /// The default provider set. Wikidata and Wikipedia artwork are idle-only;
@@ -36,6 +36,7 @@ public enum ProductionMetadataProviders {
         breakerRegistry: ProviderBreakerRegistry? = nil
     ) -> [any MetadataEnrichmentProvider] {
         let providers: [any MetadataEnrichmentProvider] = [
+            MDBListEnrichmentProvider(key: providerConfig.mdblistKey),
             TVDBEnrichmentProvider(client: TVDBClient(config: tvdbConfig)),
             TMDbEnrichmentProvider(provider: TMDbMetadataProvider(access: providerConfig.tmdb)),
             AniListEnrichmentProvider(client: AniListArtworkProvider()),
@@ -79,7 +80,7 @@ public enum ProductionMetadataProviders {
     /// credentialed today; every other source stays `nil` so its namespaces are
     /// byte-identical to pre-Step-9.
     static func credentialID(for source: MetadataSource, providerConfig: MetadataProviderConfig) -> String? {
-        source == .tmdb ? providerConfig.tmdb.credentialID : nil
+        source == .mdblist ? providerConfig.mdblistKey.map(TMDbAccess.credentialID(forToken:)) : (source == .tmdb ? providerConfig.tmdb.credentialID : nil)
     }
 
     /// A pipeline wired with the production provider set (each result-cached under its

@@ -61,6 +61,7 @@ struct PlozziOSMetadataSettingsView: View {
                     .accessibilityIdentifier("metadata-artwork-preferences")
                 }
             }
+            FramePlayMetadataSettings()
             tmdbSection
             diagnosticsSection
         }
@@ -111,7 +112,7 @@ struct PlozziOSMetadataSettingsView: View {
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(providers.settings.orderMode == .recommended
-                    ? "Plozz picks the best source for each field automatically."
+                    ? "FramePlay picks the best source for each field automatically."
                     : "Drag providers to set priority. Anything below the line is turned off.")
             }
         }

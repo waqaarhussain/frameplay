@@ -218,7 +218,7 @@ public final class DefaultMediaShareRuntime: MediaShareRuntime {
             secureStore: KeychainStore(service: "com.plozz.app.household")
         )
         let providerConfig: @Sendable () -> MetadataProviderConfig = {
-            MetadataProviderConfig.resolved().withUserToken(tmdbKeyStore.load())
+            MetadataProviderConfig.resolved().withMDBListKey(MDBListKeyStore(secureStore: KeychainStore(service: "com.frameplay.metadata")).load()).withUserToken(tmdbKeyStore.load())
         }
         let coordinator = ShareCatalogCoordinator(
             artworkCacheLifecycle: artworkCacheLifecycle,

@@ -31,7 +31,7 @@ public enum PublicMetaDBCatalogResolver {
 
     private static func configuredAccess() async -> TMDbAccess {
         let configuration = Task.detached(priority: .utility) {
-            MetadataProviderConfig.resolved().withUserToken(
+            MetadataProviderConfig.resolved().withMDBListKey(MDBListKeyStore(secureStore: KeychainStore(service: "com.frameplay.metadata")).load()).withUserToken(
                 TMDBUserKeyStore(secureStore: KeychainStore(service: "com.plozz.app.household")).load()
             )
         }

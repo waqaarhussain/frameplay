@@ -131,6 +131,7 @@ actor ShareLocalArtworkProbeWorker {
         maxItems: Int,
         maxDuration: Duration
     ) async -> ShareEnrichmentSliceResult {
+        guard FramePlayMetadataPreferences.usesShareArtwork else { return .init(attempted: 0, hasMore: false) }
         guard !isRunning else { return .init(attempted: 0, hasMore: true) }
         isRunning = true
         defer { isRunning = false }

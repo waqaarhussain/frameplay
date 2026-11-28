@@ -129,6 +129,7 @@ struct LocalArtworkRepository {
     }
 
     func resolve(catalogArtworkID: String) -> ResolvedLocalArtworkFile? {
+        guard FramePlayMetadataPreferences.usesShareArtwork else { return nil }
         var result: ResolvedLocalArtworkFile?
         connection.query("""
         SELECT rel_path,fingerprint,scan_generation_bound,last_scan

@@ -347,7 +347,7 @@ public struct HeroDiscoveryRuntime: Sendable {
         _ request: HeroDiscoveryRequest, sources: [HeroDiscoverySource]
     ) async -> [MediaItem] {
         await productionCandidates(request, sources: sources, configurationLoader: {
-            let config = MetadataProviderConfig.resolved()
+            let config = MetadataProviderConfig.resolved().withMDBListKey(MDBListKeyStore(secureStore: KeychainStore(service: "com.frameplay.metadata")).load())
             guard sources.contains(.tmdb) else { return config }
             let store = TMDBUserKeyStore(
                 secureStore: KeychainStore(service: "com.plozz.app.household")

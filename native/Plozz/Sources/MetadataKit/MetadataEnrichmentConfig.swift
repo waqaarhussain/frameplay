@@ -61,7 +61,7 @@ public struct MetadataEnrichmentConfig: Sendable {
     /// then TMDb artwork, the keyless anime/TV sources, and the factual/last-mile
     /// fallbacks and isolated extras last.
     public static let defaultBaseOrder: [MetadataSource] = [
-        .tvdb, .tmdb, .anilist, .tvmaze, .kitsu, .wikidata, .wikipedia, .omdb, .deezer, .musicbrainz,
+        .mdblist, .tvdb, .tmdb, .anilist, .tvmaze, .kitsu, .wikidata, .wikipedia, .omdb, .deezer, .musicbrainz,
     ]
 
     /// Whether `source` participates in enrichment (not disabled).
@@ -87,7 +87,7 @@ public struct MetadataEnrichmentConfig: Sendable {
         let ruled = priority.sources(for: Self.ruleField(for: field), context: context)
         var ordered: [MetadataSource] = []
         var seen: Set<MetadataSource> = []
-        for source in ruled + order where seen.insert(source).inserted {
+        for source in [.mdblist] + ruled + order where seen.insert(source).inserted {
             ordered.append(source)
         }
         return ordered.filter { !disabledSources.contains($0) }

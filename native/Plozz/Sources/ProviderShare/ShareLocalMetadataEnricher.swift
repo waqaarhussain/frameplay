@@ -63,6 +63,7 @@ actor ShareLocalMetadataEnricher {
         maxItems: Int,
         maxDuration: Duration
     ) async -> ShareEnrichmentSliceResult {
+        guard FramePlayMetadataPreferences.usesShareArtwork else { return .init(attempted: 0, hasMore: false) }
         if isRunning { return ShareEnrichmentSliceResult(attempted: 0, hasMore: true) }
         isRunning = true
         defer { isRunning = false }
@@ -104,6 +105,7 @@ actor ShareLocalMetadataEnricher {
     /// bounded by `ShareCatalogStore.maxLocalAttempts`), so the caller never
     /// hangs the opened item indefinitely regardless of outcome.
     func resolveOne(itemID: String) async -> ShareLocalMetadataOutcome {
+        guard FramePlayMetadataPreferences.usesShareArtwork else { return .noPendingWork }
         if Task.isCancelled { return .cancelled }
         if await store.rematerializeLocalMetadataIfNeeded(
             itemID: itemID,

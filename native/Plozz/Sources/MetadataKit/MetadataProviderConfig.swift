@@ -55,9 +55,16 @@ public enum TMDbAccess: Sendable, Equatable {
 /// build time. Every external provider remains optional and has fallbacks.
 public struct MetadataProviderConfig: Sendable {
     public var tmdb: TMDbAccess
+    public var mdblistKey: String? = nil
 
     public init(tmdb: TMDbAccess) {
         self.tmdb = tmdb
+    }
+
+    public func withMDBListKey(_ key: String?) -> Self {
+        var copy = self
+        copy.mdblistKey = key?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return copy
     }
 
     /// Reads configuration from the app's Info.plist. A `TMDBProxyBaseURL` wins

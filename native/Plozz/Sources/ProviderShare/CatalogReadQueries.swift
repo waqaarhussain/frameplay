@@ -1905,6 +1905,7 @@ struct CatalogReadQueries {
     }
 
     private func localMetadataRows(itemIDs: [String]) -> [String: [MetadataField: ShareCatalogReadProjection.LocalFieldRow]] {
+        guard FramePlayMetadataPreferences.usesShareArtwork else { return [:] }
         guard !itemIDs.isEmpty, db != nil else { return [:] }
         var out: [String: [MetadataField: ShareCatalogReadProjection.LocalFieldRow]] = [:]
         forEachQueryBatch(itemIDs) { batch in
