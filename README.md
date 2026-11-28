@@ -96,3 +96,9 @@ A catalogue item can optionally include a sources array for separate versions of
 ~~~
 
 A single fixed file supplies one version. Automatic quality does not create new encodes or transcode unsupported files in the browser. Supply alternate versions or an adaptive stream from the media server.
+
+## UI snapshot
+
+The complete version before the reference-inspired layout rebuild is preserved on branch snapshot/ui-before-reference-redesign-2026-11-28, at commit 913bf72c46dc5b9044af808b6660bc541cf0207c. Check out that branch to inspect or restore the previous design together with its matching player code.
+
+The current UI uses charcoal and teal, a split continue-watching view, artwork-led title details, a full-window player with central transport controls, an audio/subtitle side sheet, volume control and picture-in-picture where the browser supports it.

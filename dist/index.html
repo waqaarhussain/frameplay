@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101114">
+<meta name="theme-color" content="#0e1014">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="referrer" content="no-referrer">
 <title>FramePlay · Media Player</title>
@@ -19,7 +19,7 @@
   <nav aria-label="Library sections">
     <a href="#home">Home</a><a href="#movies">Movies</a><a href="#shows">TV Shows</a><a href="#sources">Sources</a>
   </nav>
-  <div class="top-actions"><button class="quiet" id="search-open" aria-label="Search library" title="Search library"></button><button class="quiet" id="settings-open" aria-label="Settings" title="Settings">⚙</button><button class="accent" id="add">+ Add media</button></div>
+  <div class="top-actions"><label class="header-search"><span class="sr-only">Search all media</span><input id="global-search" type="search" placeholder="Search movies, shows…"></label><button class="quiet" id="search-open" aria-label="Search library" title="Search library"></button><button class="quiet" id="settings-open" aria-label="Settings" title="Settings">⚙</button><button class="accent" id="add" aria-label="Add media">+ Add media</button></div>
 </header>
 <main id="main"></main>
 <dialog id="editor">
@@ -42,40 +42,69 @@
     <div class="actions"><button type="button" class="quiet danger" id="remove" hidden>Remove</button><button type="submit" class="accent">Save to library</button></div>
   </form>
 </dialog>
-<dialog id="player">
-  <div id="player-content">
-  <div class="dialog-head"><div><p class="eyebrow">Now playing</p><h2 id="player-title"></h2></div><button class="quiet" data-close="player" aria-label="Close player">✕</button></div>
-  <div class="screen"><video id="video" playsinline preload="metadata"></video><div id="gesture-note" aria-live="polite"></div></div>
-  <div id="timeline">
-    <div id="preview" hidden><div id="preview-image"></div><output id="preview-time"></output></div>
-    <label class="sr-only" for="seek">Seek</label><input type="range" id="seek" min="0" max="1" value="0" step="0.1" disabled>
-    <div class="times"><output id="clock">0:00</output><output id="duration">0:00</output></div>
-  </div>
-  <div class="transport" aria-label="Playback controls">
-    <button id="toggle" aria-label="Play">▶</button><button id="back" aria-label="Rewind">↶ 15s</button><button id="forward" aria-label="Fast forward">30s ↷</button>
-    <label class="control">Speed <select id="speed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
-    <label class="file-button">Load subtitles<input id="subtitle-file" type="file" accept=".srt,.vtt,text/vtt"></label>
-    <button id="track-toggle" aria-label="Subtitles and audio" title="Subtitles and audio">CC</button>
-    <button id="fullscreen" aria-label="Full screen" title="Full screen">⛶</button>
-    <button id="next-episode" hidden>Next episode</button>
-  </div>
-  <div id="tracks" class="split" hidden><label>Subtitles<select id="captions"></select></label><label id="audio-wrap" hidden>Audio<select id="audio"></select></label></div><p id="player-status" class="muted" role="status"></p>
+<dialog id="player" aria-labelledby="player-title">
+  <div id="player-content" tabindex="-1">
+    <div class="screen"><video id="video" playsinline preload="metadata"></video><div id="gesture-note" aria-live="polite"></div></div>
+    <header class="player-head player-chrome">
+      <button class="quiet" data-close="player" aria-label="Close player"></button>
+      <div><p class="eyebrow">Now playing</p><h2 id="player-title"></h2></div>
+      <button class="quiet" id="pip" aria-label="Picture in picture" title="Picture in picture"></button>
+    </header>
+    <div class="transport player-chrome" aria-label="Playback controls">
+      <button id="back" aria-label="Rewind"></button>
+      <button id="toggle" aria-label="Play"></button>
+      <button id="forward" aria-label="Fast forward"></button>
+    </div>
+    <footer class="player-foot player-chrome">
+      <div id="timeline">
+        <div id="preview" hidden><div id="preview-image"></div><output id="preview-time"></output></div>
+        <label class="sr-only" for="seek">Seek</label><input type="range" id="seek" min="0" max="1" value="0" step="0.1" disabled>
+        <div class="times"><output id="clock">0:00</output><output id="duration">0:00</output></div>
+      </div>
+      <div class="player-tools">
+        <button id="small-toggle" class="quiet" aria-label="Pause playback"></button>
+        <button id="mute" class="quiet" aria-label="Mute" title="Mute"></button>
+        <label class="volume-control"><span class="sr-only">Volume</span><input id="volume" aria-label="Volume" type="range" min="0" max="1" step="0.05" value="1"></label>
+        <p id="player-status" class="muted" role="status"></p>
+        <label class="control"><span class="sr-only">Playback speed</span><select id="speed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+        <button id="track-toggle" class="quiet" aria-label="Subtitles and audio" title="Subtitles and audio"></button>
+        <button id="next-episode" class="quiet" hidden>Next episode</button>
+        <button id="fullscreen" class="quiet" aria-label="Full screen" title="Full screen"></button>
+      </div>
+    </footer>
+    <section id="tracks" hidden aria-label="Audio and subtitles">
+      <div class="sheet-head"><h2>Audio & subtitles</h2><button id="tracks-close" class="quiet" aria-label="Close audio and subtitles"></button></div>
+      <label>Subtitles<select id="captions"></select></label>
+      <label id="audio-wrap" hidden>Audio<select id="audio"></select></label>
+      <label class="file-button">Open subtitle file<input id="subtitle-file" type="file" accept=".srt,.vtt,text/vtt"></label>
+    </section>
   </div>
 </dialog>
-<dialog id="settings">
-  <div class="dialog-head"><h2>Settings</h2><button class="quiet" data-close="settings" aria-label="Close">✕</button></div>
-  <label>Rewind interval<select id="rewind-setting"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option></select></label>
-  <label>Fast forward interval<select id="forward-setting"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
-  <label class="check"><input type="checkbox" id="gestures-setting"> Double-tap and swipe gestures</label>
-  <label class="check"><input type="checkbox" id="resume-setting"> Resume where I left off</label>
-  <label class="check"><input type="checkbox" id="thumb-setting"> Show seek previews</label>
-  <p class="muted">Settings and watch progress are stored on this device.</p>
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="dialog-head"><div><p class="eyebrow">FramePlay</p><h2 id="settings-title">Settings</h2></div><button class="quiet" data-close="settings" aria-label="Close settings"></button></div>
+  <div class="settings-section"><h3>Playback</h3><p class="muted">Choose how your player behaves.</p>
+    <label class="setting-row"><span>Rewind interval</span><select id="rewind-setting"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option></select></label>
+    <label class="setting-row"><span>Fast forward interval</span><select id="forward-setting"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
+    <label class="check"><span>Resume where I left off</span><input type="checkbox" id="resume-setting"></label>
+  </div>
+  <div class="settings-section"><h3>Controls</h3>
+    <label class="check"><span>Double-tap and swipe gestures</span><input type="checkbox" id="gestures-setting"></label>
+    <label class="check"><span>Show seek previews</span><input type="checkbox" id="thumb-setting"></label>
+  </div>
+  <p class="settings-note muted">Settings and watch progress are saved on this device.</p>
 </dialog>
-<dialog id="details">
-  <div class="dialog-head"><h2 id="details-title"></h2><button class="quiet" data-close="details" aria-label="Close details">✕</button></div>
-  <img id="details-art" alt="" hidden>
-  <p id="details-facts" class="muted"></p><p id="details-description"></p>
-  <div class="actions"><button id="details-play" class="accent">Play</button></div>
+<dialog id="details" aria-labelledby="details-title">
+  <img id="details-art" class="details-backdrop" alt="" hidden>
+  <button class="quiet details-back" data-close="details" aria-label="Close details"></button>
+  <div class="details-layout">
+    <img id="details-poster" alt="" hidden>
+    <div class="details-copy">
+      <p class="eyebrow" id="details-kind"></p><h1 id="details-title"></h1>
+      <p id="details-facts" class="muted"></p>
+      <div class="actions"><button id="details-play" class="accent">Play</button></div>
+      <h2>Overview</h2><p id="details-description"></p>
+    </div>
+  </div>
 </dialog>
 <template id="card">
   <article class="card"><button class="poster" type="button"><span class="monogram"></span><img alt="" loading="lazy" hidden><span class="card-play" aria-hidden="true">▶</span><span class="progress" hidden><span></span></span></button><div class="card-bottom"><div><h3></h3><p class="muted"></p></div><button type="button" class="quiet edit">⋯</button></div></article>

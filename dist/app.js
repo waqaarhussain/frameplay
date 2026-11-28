@@ -10,6 +10,7 @@ const put = (key, value) => localStorage.setItem('stillframe.' + key, JSON.strin
 const defaults = { rewind: 15, forward: 30, gestures: true, resume: true, thumb: true };
 const settings = { ...defaults, ...get('settings', {}) };
 const art = new URL('sample-art.jpg', location.href).href;
+let globalQuery = '';
 const samples = [
   { id: 'dolby-2160', title: 'Dolby Vision showcase', url: 'https://devstreaming-cdn.apple.com/videos/streaming/examples/adv_dv_atmos/main.m3u8',
     poster: art, backdrop: art, kind: 'sample', label: 'Auto · up to 4K Dolby Vision',
@@ -17,10 +18,10 @@ const samples = [
   { id: 'dolby-auto', title: 'Apple cinema trailer', kind: 'sample', poster: art, backdrop: art,
     url: 'https://devstreaming-cdn.apple.com/videos/streaming/examples/adv_dv_atmos/main.m3u8',
     label: 'Adaptive HLS · up to 4K', description: 'Apple’s original master playlist lets the device choose the best available video and audio rendition.' },
-  { id: 'mp4-sample', title: 'Flowers', kind: 'sample', label: 'MP4 · H.264',
+  { id: 'mp4-sample', title: 'Flowers', kind: 'sample', label: 'MP4 · H.264', poster: new URL('flower-art.jpg', location.href).href, backdrop: new URL('flower-art.jpg', location.href).href,
     url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
     description: 'A short test clip for testing MP4 playback.' },
-  { id: 'desktop-hls', title: 'Big Buck Bunny', kind: 'sample', label: 'HLS · H.264 · AAC',
+  { id: 'desktop-hls', title: 'Big Buck Bunny', kind: 'sample', label: 'HLS · H.264 · AAC', poster: new URL('bunny-art.jpg', location.href).href, backdrop: new URL('bunny-art.jpg', location.href).href,
     url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
     description: 'An adaptive HLS sample for testing desktop playback, seeking and fullscreen.' }
 ];
@@ -46,6 +47,7 @@ let sourceBusy = false;
 let sourceMessage = '';
 let lastSaved = -1;
 let gestureTimer;
+let chromeTimer;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -105,8 +107,8 @@ function shelf(title, items, empty) {
       image.hidden = false;
       image.onerror = () => { image.hidden = true; };
     }
-    poster.setAttribute('aria-label', 'Play ' + item.title);
-    poster.onclick = () => play(item);
+    poster.setAttribute('aria-label', 'Details for ' + item.title);
+    poster.onclick = () => showDetails(item);
     const watched = progress[item.id];
     if (watched?.time > 0 && watched.duration) {
       const bar = card.querySelector('.progress');
@@ -119,7 +121,12 @@ function shelf(title, items, empty) {
     edit.hidden = Boolean(item.source || item.kind === 'sample');
     edit.setAttribute('aria-label', 'Edit ' + item.title);
     edit.onclick = () => openEditor(item);
-    card.querySelector('.card-play').replaceChildren(icon('play'));
+    const quickPlay = button('', () => play(item), 'quick-play');
+    quickPlay.setAttribute('aria-label', 'Play ' + item.title);
+    quickPlay.append(icon('play'));
+    card.querySelector('.card-play').remove();
+    card.style.position = 'relative';
+    card.append(quickPlay);
     const title = card.querySelector('h3');
     const detailsButton = button(item.title, () => showDetails(item), 'title-button');
     title.replaceChildren(detailsButton);
@@ -138,6 +145,10 @@ function render() {
   }
   const items = allMedia();
   main.replaceChildren();
+  if (page === 'search') {
+    renderSearch();
+    return;
+  }
   if (page === 'sources') {
     renderSources();
     return;
@@ -149,6 +160,11 @@ function render() {
   const recent = [...items, ...samples].filter(item => progress[item.id]?.time > 0)
     .sort((a, b) => progress[b.id].updated - progress[a.id].updated);
   const featured = recent[0] || samples[0];
+  const sectionHeading = element('div', '', 'section-heading');
+  sectionHeading.append(element('h2', recent.length ? 'Continue watching' : 'Featured'));
+  sectionHeading.append(element('span', recent.length ? recent.length + ' in progress' : 'From your playback samples', 'muted'));
+  main.append(sectionHeading);
+  const lead = element('div', '', 'home-lead');
   const hero = element('section', '', 'hero');
   if (featured.backdrop || featured.poster) {
     const backdrop = element('img');
@@ -167,11 +183,46 @@ function render() {
   playButton.prepend(icon('play'));
   heroActions.append(playButton, button('Details', () => showDetails(featured), 'quiet'));
   copy.append(heroActions);
+  if (recent.length && progress[featured.id]?.duration) {
+    const watched = progress[featured.id];
+    const remaining = Math.max(0, watched.duration - watched.time);
+    const resume = element('div', '', 'resume-progress');
+    const meter = element('div', '', 'resume-meter');
+    const fill = element('span');
+    fill.style.width = Math.min(100, watched.time / watched.duration * 100) + '%';
+    meter.append(fill);
+    resume.append(meter, element('span', elapsed(remaining) + ' left'));
+    copy.insertBefore(resume, heroActions);
+  }
   hero.append(copy);
-  main.append(hero);
-  if (recent.length) main.append(shelf('Continue Watching', recent));
+  lead.append(hero);
+  const queue = element('section', '', 'watch-list');
+  queue.append(element('h2', recent.length > 1 ? 'Also in progress' : 'More to watch'));
+  const others = recent.length > 1 ? recent.slice(1, 5) : samples.filter(item => item.id !== featured.id).slice(0, 3);
+  for (const item of others) {
+    const row = element('div', '', 'watch-row');
+    const cover = button('', () => play(item), 'watch-cover');
+    cover.setAttribute('aria-label', 'Play ' + item.title);
+    if (item.backdrop || item.poster) {
+      const image = element('img'); image.alt = ''; image.src = item.backdrop || item.poster;
+      cover.append(image);
+    }
+    cover.append(icon('play'));
+    const words = element('div');
+    words.append(button(item.title, () => showDetails(item), 'title-button'), element('p', metadata(item), 'muted'));
+    if (progress[item.id]?.time) words.append(element('p', elapsed(progress[item.id].time) + ' watched', 'watch-time'));
+    row.append(cover, words);
+    queue.append(row);
+  }
+  lead.append(queue);
+  main.append(lead);
   if (items.length) main.append(shelf('Recently Added', items.slice().reverse().slice(0, 12)));
-  main.append(shelf('Playback Samples', samples));
+  main.append(shelf('Playback samples', samples));
+  const totals = element('footer', '', 'library-totals');
+  totals.append(element('p', items.filter(item => item.kind === 'movie').length + ' movies · ' +
+    items.filter(item => item.kind === 'episode').length + ' episodes · ' + sources.length + ' network sources'));
+  totals.append(button('Manage sources', () => { location.hash = 'sources'; }, 'quiet'));
+  main.append(totals);
 }
 
 function renderCatalogue(page, items) {
@@ -182,13 +233,25 @@ function renderCatalogue(page, items) {
   search.placeholder = 'Search your library';
   search.setAttribute('aria-label', 'Search your library');
   tools.append(search, button('Add media', () => openEditor()));
+  const sort = element('select');
+  sort.setAttribute('aria-label', 'Sort library');
+  sort.append(new Option('Recently added', 'recent'), new Option('Title A–Z', 'title'), new Option('Year', 'year'));
+  const watched = element('select');
+  watched.setAttribute('aria-label', 'Filter watch status');
+  watched.append(new Option('All titles', 'all'), new Option('Unwatched', 'unwatched'), new Option('In progress', 'progress'));
+  tools.append(watched, sort);
   main.append(tools);
   const results = element('div');
   main.append(results);
   const refresh = () => {
     const query = search.value.trim().toLowerCase();
     const filtered = items.filter(item => item.kind === (page === 'movies' ? 'movie' : 'episode') &&
-      [item.title, item.series, item.year].some(value => String(value).toLowerCase().includes(query)));
+      [item.title, item.series, item.year].some(value => String(value).toLowerCase().includes(query)) &&
+      (watched.value === 'all' || (watched.value === 'progress' ? progress[item.id]?.time > 0 : !progress[item.id]?.time)));
+    filtered.reverse();
+    if (sort.value === 'title') filtered.sort((a,b) => a.title.localeCompare(b.title));
+    if (sort.value === 'year') filtered.sort((a,b) => Number(b.year || 0) - Number(a.year || 0));
+    results.className = 'catalogue-results';
     results.replaceChildren();
     if (page === 'movies' || !filtered.length) {
       results.append(shelf(page === 'movies' ? 'Movie Library' : 'Episode Library',
@@ -206,6 +269,7 @@ function renderCatalogue(page, items) {
     }
   };
   search.oninput = refresh;
+  sort.onchange = watched.onchange = refresh;
   refresh();
 }
 
@@ -253,7 +317,9 @@ function renderSources() {
     }
     panel.append(list);
   }
-  main.append(direct, panel);
+  const connections = element('div', '', 'connections');
+  connections.append(direct, panel);
+  main.append(connections);
 }
 
 async function syncSource(value) {
@@ -444,6 +510,8 @@ function play(item) {
   $('#next-episode').hidden = !next;
   $('#next-episode').onclick = () => { if (next) play(next); };
   if (!player.open) player.showModal();
+  document.body.classList.add('playing');
+  revealControls();
   seek.disabled = true;
   seek.value = '0';
   updateTimeline(0);
@@ -466,6 +534,9 @@ function updatePlayback() {
   const paused = video.paused || video.ended;
   $('#toggle').replaceChildren(icon(paused ? 'play' : 'pause'));
   $('#toggle').setAttribute('aria-label', paused ? 'Play' : 'Pause');
+  $('#small-toggle').replaceChildren(icon(paused ? 'play' : 'pause'));
+  $('#small-toggle').setAttribute('aria-label', paused ? 'Play playback' : 'Pause playback');
+  revealControls();
 }
 
 function playbackStatus() {
@@ -503,6 +574,10 @@ video.onerror = () => {
   nextSource(playbackSession, 'This device could not play the available versions. A compatible version is needed from your media server.');
 };
 player.onclose = () => {
+  clearTimeout(chromeTimer);
+  document.body.classList.remove('playing');
+  if (document.pictureInPictureElement === video) document.exitPictureInPicture().catch(() => {});
+  if (video.webkitPresentationMode === 'picture-in-picture') video.webkitSetPresentationMode('inline');
   remember(true);
   active = null;
   playbackSession = null;
@@ -538,6 +613,7 @@ function togglePlay() {
 }
 
 $('#toggle').onclick = togglePlay;
+$('#small-toggle').onclick = togglePlay;
 $('#back').onclick = () => moveBy(-settings.rewind);
 $('#forward').onclick = () => moveBy(settings.forward);
 $('#speed').onchange = event => { video.playbackRate = Number(event.target.value); };
@@ -773,9 +849,14 @@ for (const control of document.querySelectorAll('[data-close]')) {
   control.onclick = () => document.getElementById(control.dataset.close).close();
 }
 $('#search-open').onclick = () => {
-  location.hash = 'movies';
+  location.hash = 'search';
   render();
   main.querySelector('input[type="search"]')?.focus();
+};
+$('#global-search').oninput = event => {
+  globalQuery = event.target.value;
+  if (location.hash !== '#search') location.hash = 'search';
+  renderSearchResults();
 };
 addEventListener('hashchange', render);
 render();
@@ -799,7 +880,10 @@ function icon(name) {
     captions: 'M3 5h18v14H3zM10 9H7v6h3m7-6h-3v6h3',
     left: 'm15 5-7 7 7 7',
     right: 'm9 5 7 7-7 7',
-    more: 'M5 12h.01M12 12h.01M19 12h.01'
+    more: 'M5 12h.01M12 12h.01M19 12h.01',
+    pip: 'M3 4h18v16H3zM12 11h7v7h-7z',
+    volume: 'M11 4 6 8H3v8h3l5 4zM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14',
+    muted: 'M11 4 6 8H3v8h3l5 4zM16 9l6 6m0-6-6 6'
   };
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -825,6 +909,7 @@ function decorateChrome() {
   });
   for (const [selector, name] of [
     ['#settings-open', 'settings'], ['#search-open', 'search'],
+    ['#pip', 'pip'], ['#mute', 'volume'], ['#small-toggle', 'play'], ['#tracks-close', 'close'],
     ['#toggle', 'play'], ['#track-toggle', 'captions'], ['#fullscreen', 'fullscreen']
   ]) $(selector).replaceChildren(icon(name));
   $('#add').replaceChildren(icon('plus'), element('span', 'Add media'));
@@ -834,6 +919,11 @@ function decorateChrome() {
 function showDetails(item) {
   $('#details-title').textContent = item.title;
   $('#details-facts').textContent = metadata(item);
+  $('#details-kind').textContent = item.kind === 'episode' ? 'TV episode' : item.kind === 'sample' ? 'Playback sample' : 'Movie';
+  const poster = $('#details-poster');
+  poster.hidden = !(item.poster || item.backdrop);
+  poster.src = item.poster || item.backdrop || '';
+  poster.onerror = () => { poster.hidden = true; };
   $('#details-description').textContent = item.description || 'No description available.';
   const image = $('#details-art');
   image.hidden = !(item.backdrop || item.poster);
@@ -949,3 +1039,75 @@ function nextSource(session, message) {
     status.textContent = message;
   }
 }
+
+function renderSearch() {
+  main.replaceChildren(element('h1', 'Search', 'page-title'));
+  const search = element('input');
+  search.type = 'search';
+  search.value = globalQuery;
+  search.placeholder = 'Movies, shows and episodes';
+  search.setAttribute('aria-label', 'Search all titles');
+  search.className = 'search-field';
+  search.oninput = () => {
+    globalQuery = search.value;
+    $('#global-search').value = globalQuery;
+    renderSearchResults();
+  };
+  main.append(search);
+  const results = element('div');
+  results.id = 'search-results';
+  results.className = 'catalogue-results';
+  main.append(results);
+  renderSearchResults();
+}
+
+function renderSearchResults() {
+  const results = $('#search-results');
+  if (!results) return;
+  const query = globalQuery.trim().toLowerCase();
+  const items = [...allMedia(), ...samples].filter(item =>
+    [item.title, item.series].some(value => String(value || '').toLowerCase().includes(query)));
+  results.replaceChildren(shelf(query ? 'Results' : 'All titles', items, 'No matching titles.'));
+}
+
+function revealControls() {
+  clearTimeout(chromeTimer);
+  playerContent.classList.remove('controls-hidden');
+  if (player.open && !video.paused) {
+    chromeTimer = setTimeout(() => {
+      if (!scrubbing && $('#tracks').hidden && !playerContent.querySelector(':focus-visible')) {
+        playerContent.classList.add('controls-hidden');
+      }
+    }, 3500);
+  }
+}
+
+playerContent.addEventListener('pointermove', revealControls);
+playerContent.addEventListener('pointerdown', revealControls);
+playerContent.addEventListener('keydown', revealControls);
+video.addEventListener('playing', revealControls);
+video.addEventListener('pause', revealControls);
+$('#tracks-close').onclick = () => { $('#tracks').hidden = true; revealControls(); };
+$('#mute').onclick = () => { video.muted = !video.muted; updateVolume(); };
+$('#volume').oninput = event => {
+  video.volume = Number(event.target.value);
+  video.muted = video.volume === 0;
+  updateVolume();
+};
+function updateVolume() {
+  const muted = video.muted || video.volume === 0;
+  $('#mute').replaceChildren(icon(muted ? 'muted' : 'volume'));
+  $('#mute').setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
+  $('#volume').value = video.muted ? '0' : String(video.volume);
+}
+video.addEventListener('volumechange', updateVolume);
+$('#pip').hidden = !document.pictureInPictureEnabled && !video.webkitSetPresentationMode;
+$('#pip').onclick = async () => {
+  try {
+    if (document.pictureInPictureElement) await document.exitPictureInPicture();
+    else if (video.requestPictureInPicture) await video.requestPictureInPicture();
+    else if (video.webkitSetPresentationMode) {
+      video.webkitSetPresentationMode(video.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture');
+    }
+  } catch { status.textContent = 'Picture in picture is unavailable for this video.'; }
+};
