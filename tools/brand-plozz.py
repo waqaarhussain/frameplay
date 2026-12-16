@@ -28,10 +28,10 @@ replace('Sources/CoreUI/ThemePalette.swift',
 replace('Sources/CoreUI/PlozzChannelWordmark.swift', 'Text(verbatim: "plozz")', 'Text(verbatim: "frameplay")', 1)
 replace('Sources/CoreModels/AppLinks.swift',
         'https://github.com/brandomoore/Plozz',
-        'https://github.com/waqaarhussain/ios-media-player', 1)
+        'https://github.com/waqaarhussain/frameplay', 1)
 replace('Sources/CoreModels/AppLinks.swift',
         'https://plozz.app/privacy/',
-        'https://github.com/waqaarhussain/ios-media-player/blob/main/PRIVACY.md')
+        'https://github.com/waqaarhussain/frameplay/blob/main/PRIVACY.md')
 # Use upstream's isolated-build entitlements. Cloud/push/domain registrations
 # must be provisioned for FramePlay before enabling those integrations.
 for path, canonical, branded in [

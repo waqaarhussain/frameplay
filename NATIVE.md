@@ -1,6 +1,6 @@
 # FramePlay native player
 
-The complete native app is imported into `native/Plozz` from [Plozz](https://github.com/brandomoore/Plozz) revision `5e7e0a4625135851eeb4d034988886dd1fe2dbb2`. The source import workflow copies the entire pinned tree, including features, tests, artwork, build tools and licensing. `tools/brand-plozz.py` applies a small FramePlay overlay. Layout, navigation, playback, network transports and settings use the original Swift implementations.
+The complete native app is imported into `native/Plozz` from [Plozz](https://github.com/brandomoore/Plozz) revision `5e7e0a4625135851eeb4d034988886dd1fe2dbb2`. The source import workflow copies the entire pinned tree, including features, tests, artwork, build tools and licensing. `tools/brand-plozz.py` applies FramePlay branding and isolated build configuration. Separate overlays adapt the Home layout, add sleep/A–B playback controls and integrate optional MDBList metadata. The original native playback engine, network transports, providers and settings remain in place. See [current iOS setup and verification](FRAMEPLAY_IOS.md).
 
 Plozz is copyright Brandon Moore and contributors. Its GPLv3 licence and App Store Exception, NOTICE and contributor credits remain in the native source. FramePlay modifications use the same terms. Distributed builds must provide complete corresponding source, including the pinned engine and dependency source required by their licences. See `native/Plozz/NOTICE.md` and `native/Plozz/LICENSE-EXCEPTION.md`.
 

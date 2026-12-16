@@ -35,6 +35,8 @@ The pre-migration native/PWA state and the earlier UI snapshot remain on their e
 
 ## Verified build handoff
 
-[Download FramePlay-iOS-unsigned](https://github.com/waqaarhussain/ios-media-player/actions/runs/46111569160/artifacts/15249961847). The ZIP contains the unsigned IPA and its receipt. [The complete build run](https://github.com/waqaarhussain/ios-media-player/actions/runs/46111569160) passed source preparation, native iOS packaging and the focused simulator checks. The focused suite contains six metadata cases and four presentation/playback-tools cases, ten total, with no failures. Live-account and physical-device checks remain outstanding. GitHub retains this download until 5 December 2026; the source and build workflow remain in the repository for rebuilding.
+Open the [FramePlay native build workflow](https://github.com/waqaarhussain/frameplay/actions/workflows/frameplay-native.yml), select a successful run, and download **FramePlay-iOS-unsigned** from its Artifacts section. GitHub requires repository access. Extract the ZIP to obtain the IPA and receipt. Artifacts expire after seven days; use **Run workflow** on `main` when a fresh build is needed.
+
+The previous verified run [46111569160](https://github.com/waqaarhussain/frameplay/actions/runs/46111569160) passed native packaging and all ten focused simulator cases. Its artifact expired on 5 December 2026. Live-account and physical-device checks remain outstanding.
 
 For Windows signing/installation, see [Sideloadly](https://sideloadly.io/) and its [official FAQ](https://sideloadly.io/faq). Use your own Apple ID in that application. The app is not signed by this build service.

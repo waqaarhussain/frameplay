@@ -1,5 +1,9 @@
 # FramePlay
 
+[Native iOS setup and builds](FRAMEPLAY_IOS.md) · [Feature inventory](FEATURES.md) · [Build workflow](https://github.com/waqaarhussain/frameplay/actions/workflows/frameplay-native.yml) · [Hosted web player](https://ios-media-player.waqaar06.chatgpt.site)
+
+The repository is now `waqaarhussain/frameplay`. The hosted web address stays the same so installed copies and browser-local libraries keep their existing origin. Both rollback branches below remain available.
+
 The native iPhone, iPad and Apple TV player uses the complete Plozz Swift app in `native/Plozz`, with FramePlay branding. See [native setup, licences and build status](NATIVE.md). The native app connects directly to network shares and local files.
 
 FramePlay is an iPhone-first media player. This repository contains its installable web playback test. Open the hosted app in Safari, then use Share → Add to Home Screen.
@@ -104,13 +108,6 @@ A single fixed file supplies one version. Automatic quality does not create new 
 The complete version before the reference-inspired layout rebuild is preserved on branch snapshot/ui-before-reference-redesign-2026-11-28, at commit 913bf72c46dc5b9044af808b6660bc541cf0207c. Check out that branch to inspect or restore the previous design together with its matching player code.
 
 The current UI uses charcoal and teal, a split continue-watching view, artwork-led title details, a full-window player with central transport controls, an audio/subtitle side sheet, volume control and picture-in-picture where the browser supports it.
-
-
-## Hosted Plozz layout, web build 6
-
-The hosted PWA adapts Plozz’s full-screen hero, white playback pills, floating mobile glass dock, desktop icon rail, compact library grid and grouped settings. Watchlist bookmarks, themes, poster columns and text subtitle styling run in the browser. Existing media and watch progress retain their storage keys. The service worker and versioned assets update installed copies to this layout.
-
-The native iOS compile has passed in GitHub Actions. The web adaptation retains browser/HLS.js playback. Native Swift decoding and FTP/SMB transports require the signed native app.
 
 
 ## FramePlay layout restored, web build 7
