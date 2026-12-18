@@ -35,3 +35,30 @@ export async function rankSources(sources, capabilities) {
         a.index - b.index;
     }).map(entry => entry.source);
 }
+
+
+// An absent network hint is not a reason to cap the initial quality.
+export function preferHighest(connection) {
+  return !connection?.saveData && !['slow-2g', '2g', '3g'].includes(connection?.effectiveType);
+}
+
+// HLS.js already filters unusable codecs. Choose its highest permitted
+// resolution for the first fragment only, without locking the ABR controller.
+export function highestStartLevel(levels, min, max, connection) {
+  if (!preferHighest(connection) || !levels?.length) return -1;
+  min = Math.max(0, Number.isInteger(min) ? min : 0);
+  max = Math.min(levels.length - 1, Number.isInteger(max) && max >= 0 ? max : levels.length - 1);
+  let best = -1;
+  for (let i = min; i <= max; i++) {
+    const level = levels[i];
+    if (!level) continue;
+    const bitrate = Number(level.bitrate) || 0;
+    // If the platform exposes a connection estimate, leave bandwidth headroom.
+    if (connection?.downlink > 0 && bitrate > connection.downlink * 1e6 * 0.8) continue;
+    const score = (Number(level.height) || 0) * (Number(level.width) || 0);
+    const previous = best >= 0 ? levels[best] : null;
+    const previousScore = (Number(previous?.height) || 0) * (Number(previous?.width) || 0);
+    if (best < 0 || score > previousScore || (score === previousScore && bitrate > (Number(previous.bitrate) || 0))) best = i;
+  }
+  return best;
+}

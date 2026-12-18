@@ -1,6 +1,6 @@
 import { featureGroups } from './features.js';
-import { parseHlsMaster, levelVariant, suppliedVariant, matchVariants, describeVariants, resolutionLabel } from './playback-info.js?v=9';
-import { rankSources } from './quality.js';
+import { parseHlsMaster, levelVariant, suppliedVariant, matchVariants, describeVariants, resolutionLabel } from './playback-info.js?v=10';
+import { rankSources, preferHighest, highestStartLevel } from './quality.js?v=10';
 import { elapsed, httpsUrl, mediaItem, subtitleVtt } from './library.js';
 
 const $ = selector => document.querySelector(selector);
@@ -525,7 +525,10 @@ function remember(force = false) {
 function tryPlay() {
   const session = playbackSession;
   video.play().catch(error => {
-    if (error.name === 'NotAllowedError' && player.open && playbackSession === session) status.textContent = 'Tap Play to start.';
+    if (error.name === 'NotAllowedError' && player.open && playbackSession === session) {
+      clearAutoTimer(session);
+      status.textContent = 'Tap Play to start.';
+    }
   });
 }
 
@@ -533,6 +536,7 @@ function play(item) {
   if (active) remember(true);
   resetRepeat();
   playbackSession?.manifestAbort?.abort();
+  clearAutoTimer(playbackSession);
   closeInfo();
   $('#playback-options').hidden = true;
   destroyHls();
@@ -577,7 +581,7 @@ function updatePlayback() {
 }
 
 function currentSource(session) {
-  return session.override?.source || session.sources[session.index];
+  return session.override?.source || session.autoStart?.source || session.sources[session.index];
 }
 
 function qualityChoices(session) {
@@ -606,6 +610,55 @@ function qualityChoices(session) {
     });
   }
   return choices;
+}
+
+function clearAutoTimer(session) {
+  if (!session) return;
+  clearTimeout(session.autoTimer);
+  session.autoTimer = null;
+}
+
+function chooseNativeStart(session) {
+  // Safari does not expose a setter for the preferred initial HLS rendition.
+  // For the built-in clips, the verified fixed master lets it start at 4K.
+  // If that stalls or cannot decode, switch once to the original adaptive master.
+  session.autoStart = null;
+  if (session.selected !== 'auto' || session.adaptiveFallback ||
+      !video.canPlayType('application/vnd.apple.mpegurl') ||
+      !preferHighest(navigator.connection)) return;
+  session.autoStart = qualityChoices(session).find(choice => choice.id === 'fixed:2160') || null;
+}
+
+function autoFallbackPossible(session) {
+  return session?.selected === 'auto' && session.started && !session.failed &&
+    (session.autoStart || (!hlsEngine && session.index + 1 < session.sources.length));
+}
+
+function armAutoTimer(session, delay) {
+  if (!autoFallbackPossible(session) || session.autoTimer || video.paused || document.hidden) return;
+  const startTime = video.currentTime;
+  session.autoTimer = setTimeout(() => {
+    session.autoTimer = null;
+    if (playbackSession !== session || !player.open || !autoFallbackPossible(session) || video.paused || video.ended || document.hidden) return;
+    // Seeking and transient stalls should not cause a quality switch.
+    if (video.currentTime > startTime + 0.3 && video.readyState >= 3) return;
+    if (video.readyState >= 3 && !video.seeking) return;
+    nextSource(session, 'Playback could not keep up with the available quality.', 'Buffering persisted');
+  }, delay);
+}
+
+function restartAutoSource(session, message) {
+  if (Number.isFinite(video.currentTime) && (video.readyState >= 1 || video.currentTime > 0)) {
+    session.resumeTime = video.currentTime;
+    remember(true);
+  }
+  session.started = false;
+  video.pause();
+  destroyHls();
+  video.removeAttribute('src');
+  video.load();
+  status.textContent = message;
+  startPlayback(session);
 }
 
 function currentVariants(session) {
@@ -637,12 +690,14 @@ function renderPlaybackInfo() {
   select.value = session.selected;
   select.disabled = !session.sources.length || choices.length === 1;
   $('#quality-note').textContent = session.failed ? (session.selected === 'auto' ? 'Automatic playback could not start. Try another available quality or video.' : 'This quality could not play. Choose Auto or another quality.') :
-    choices.length > 1 ? 'Auto adapts to your device and connection. Manual quality depends on device support.' :
+    session.selected === 'auto' && session.autoStart ? 'Auto prioritises 4K first. If playback fails or keeps buffering, FramePlay will switch to adaptive quality.' :
+    session.selected === 'auto' && session.adaptiveFallback ? 'Auto switched to a fallback source or adaptive startup. Adaptive streams can continue adjusting quality.' :
+    choices.length > 1 ? 'Auto prefers the best available quality and adapts where supported. Manual quality remains locked.' :
     'Only automatic quality or a single source is available for this video.';
   const width = video.readyState >= 1 && !session.failed ? video.videoWidth : 0;
   const height = video.readyState >= 1 && !session.failed ? video.videoHeight : 0;
   $('#stat-resolution').textContent = width && height ? resolutionLabel(height, width) + ' · ' + width + ' × ' + height : 'Not reported yet';
-  $('#stat-mode').textContent = session.selected === 'auto' ? 'Auto' : (session.selectedLabel || 'Manual');
+  $('#stat-mode').textContent = session.selected === 'auto' ? (session.adaptiveFallback ? 'Auto (fallback)' : session.autoStart ? 'Auto (highest first)' : 'Auto') : (session.selectedLabel || 'Manual');
   const variants = currentVariants(session);
   const facts = describeVariants(variants);
   for (const key of ['codec', 'hdr', 'audio', 'fps', 'bitrate']) $('#stat-' + key).textContent = facts[key];
@@ -704,14 +759,17 @@ $('#quality-select').onchange = event => {
   const choice = qualityChoices(session).find(c => c.id === event.target.value);
   if (!choice || choice.id === session.selected) return;
   const previousSelection = session.selected;
+  clearAutoTimer(session);
   session.selected = choice.id;
   session.selectedLabel = choice.label;
   if (choice.id.startsWith('level:') && hlsEngine && !session.failed) {
+    session.autoStart = null;
     hlsEngine.currentLevel = Number(choice.id.slice(6));
     playbackStatus();
     return;
   }
   if (choice.id === 'auto' && previousSelection.startsWith('level:') && hlsEngine && !session.failed && !session.override) {
+    session.adaptiveFallback = false;
     hlsEngine.currentLevel = -1;
     playbackStatus();
     return;
@@ -725,6 +783,10 @@ $('#quality-select').onchange = event => {
   session.started = false;
   session.override = choice.source ? choice : null;
   session.index = 0;
+  session.autoStart = null;
+  session.adaptiveFallback = false;
+  session.hlsHighStart = false;
+  chooseNativeStart(session);
   video.pause();
   destroyHls();
   video.removeAttribute('src');
@@ -758,10 +820,18 @@ video.ontimeupdate = () => {
   if (!scrubbing) updateTimeline();
   remember();
 };
-video.onpause = () => { updatePlayback(); remember(true); };
-video.onplay = updatePlayback;
-video.onplaying = playbackStatus;
-video.onended = () => { updatePlayback(); remember(true); if (playQueue.length) playNextQueued(); };
+video.onpause = () => { clearAutoTimer(playbackSession); updatePlayback(); remember(true); };
+video.onplay = () => {
+  updatePlayback();
+  armAutoTimer(playbackSession, 8000);
+};
+video.onplaying = () => {
+  clearAutoTimer(playbackSession);
+  playbackStatus();
+};
+video.onwaiting = () => armAutoTimer(playbackSession, video.readyState === 0 ? 8000 : 4500);
+video.onstalled = () => { if (video.readyState < 3) armAutoTimer(playbackSession, 4500); };
+video.onended = () => { clearAutoTimer(playbackSession); updatePlayback(); remember(true); if (playQueue.length) playNextQueued(); };
 video.onerror = () => {
   if (!active || hlsEngine || !playbackSession?.started) return;
   nextSource(playbackSession, 'This device could not play the available versions. A compatible version is needed from your media server.');
@@ -776,6 +846,7 @@ player.onclose = () => {
   remember(true);
   active = null;
   playbackSession?.manifestAbort?.abort();
+  clearAutoTimer(playbackSession);
   playbackSession = null;
   closeInfo();
   destroyHls();
@@ -792,7 +863,8 @@ player.onclose = () => {
 };
 addEventListener('pagehide', () => remember(true));
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') remember(true);
+  if (document.visibilityState === 'hidden') { clearAutoTimer(playbackSession); remember(true); }
+  else if (video.readyState < 3) armAutoTimer(playbackSession, 4500);
 });
 
 function moveBy(seconds) {
@@ -1162,6 +1234,7 @@ function destroyHls() {
 
 function startPlayback(session) {
   if (playbackSession !== session || !player.open) return;
+  clearAutoTimer(session);
   session.started = false;
   destroyHls();
   const item = session.item;
@@ -1188,7 +1261,8 @@ function startPlayback(session) {
   }
   video.removeAttribute('src');
   video.load();
-  const engine = new Hls({ enableWorker: true, useMediaCapabilities: true, capLevelToPlayerSize: false });
+  const engine = new Hls({ enableWorker: true, useMediaCapabilities: true, capLevelToPlayerSize: false, autoStartLoad: false });
+  session.hlsHighStart = false;
   hlsEngine = engine;
   let mediaRecoveryAttempted = false;
   engine.on(Hls.Events.MEDIA_ATTACHED, () => {
@@ -1196,6 +1270,15 @@ function startPlayback(session) {
   });
   engine.on(Hls.Events.MANIFEST_PARSED, () => {
     if (hlsEngine !== engine) return;
+    // One first-fragment preference, not a manual quality lock. ABR remains enabled.
+    if (session.selected === 'auto' && !session.adaptiveFallback) {
+      const first = highestStartLevel(engine.levels, engine.minAutoLevel, engine.maxAutoLevel, navigator.connection);
+      if (first >= 0) {
+        engine.startLevel = first;
+        session.hlsHighStart = true;
+      }
+    }
+    engine.startLoad(-1);
     renderTracks();
     renderPlaybackInfo();
     if (!session.keepPaused) tryPlay();
@@ -1212,7 +1295,6 @@ function startPlayback(session) {
       engine.recoverMediaError();
       return;
     }
-    destroyHls();
     const message = data.type === Hls.ErrorTypes.NETWORK_ERROR
       ? 'The stream could not be loaded (' + data.details + '). Check the connection and cross-origin access to playlists and segments.'
       : 'This device could not decode the available stream. A compatible version is needed from your media server.';
@@ -1223,7 +1305,7 @@ function startPlayback(session) {
 }
 
 async function preparePlayback(item) {
-  const session = { item, sources: [], index: 0, resumeTime: null, started: false, selected: 'auto', variants: [], override: null, failed: false, keepPaused: false };
+  const session = { item, sources: [], index: 0, resumeTime: null, started: false, selected: 'auto', variants: [], override: null, failed: false, keepPaused: false, autoStart: null, adaptiveFallback: false, hlsHighStart: false, autoTimer: null };
   playbackSession = session;
   video.pause();
   video.removeAttribute('src');
@@ -1246,17 +1328,17 @@ async function preparePlayback(item) {
       status.textContent = 'This device reports no compatible version. Your media server needs to provide a supported format.';
       return;
     }
-    status.textContent = 'Auto quality · loading the best available version…';
+    chooseNativeStart(session);
+    status.textContent = session.autoStart ? 'Auto quality · trying 4K first…' : 'Auto quality · loading the best available version…';
     startPlayback(session);
   } catch {
     if (playbackSession === session) status.textContent = 'Could not check playback support. Check the media source.';
   }
 }
 
-function nextSource(session, message) {
+function nextSource(session, message, reason = 'Playback failed') {
   if (playbackSession !== session || !player.open) return;
-  session.resumeTime = Number.isFinite(video.currentTime) && video.currentTime > 0
-    ? video.currentTime : session.resumeTime;
+  clearAutoTimer(session);
   if (session.selected !== 'auto') {
     session.started = false;
     session.failed = true;
@@ -1266,10 +1348,17 @@ function nextSource(session, message) {
     renderPlaybackInfo();
     return;
   }
+  if (session.autoStart || (session.hlsHighStart && !session.adaptiveFallback)) {
+    session.autoStart = null;
+    session.adaptiveFallback = true;
+    session.hlsHighStart = false;
+    restartAutoSource(session, reason + ' · switching to adaptive quality…');
+    return;
+  }
   if (session.index + 1 < session.sources.length) {
     session.index++;
-    status.textContent = 'Switching to a compatible version…';
-    startPlayback(session);
+    session.adaptiveFallback = true;
+    restartAutoSource(session, reason + ' · switching to a compatible version…');
   } else {
     session.started = false;
     destroyHls();
