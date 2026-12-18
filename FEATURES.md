@@ -259,3 +259,15 @@ Status: Service setup.
 ## Verification
 
 Browser checks covered HLS and MP4 playback, queue reordering and automatic advancement, A–B boundary setup, picture sizing, timer countdown, feature search and the restored layout. Timer expiry and repeat-boundary handlers were also checked with a controlled clock and media fixture. Native features remain subject to the limitations in FEATURE_PARITY.md. No signed install or cross-device iCloud test has been completed.
+
+## Web build 11 additions
+
+- Cinema home with featured artwork, rails, in-progress and recently watched sections.
+- Real user media shelves, genre and watch-status filters, title/year/cast search, poster grid and list layouts.
+- TV-series grouping, season chooser, individual episode details, optional automatic episode continuation.
+- Watchlist, persistent custom collections, manual watched/unwatched, history, resume and restart.
+- MDBList personal-key setup, title search and user-confirmed metadata matching (provider availability and CORS apply); artwork, plot, runtime, rating/source, genre and cast fields.
+- Session-only bulk video/folder import, filename recognition and direct HTTPS catalogue support; source refresh dates.
+- Chapter navigation for catalogues containing chapter timestamps; browser AirPlay picker when supported.
+- Library export and merge of media, watchlist, collections and watch progress. Network source reconnection remains manual.
+- Existing 4K-first playback, adaptive HLS, video stats, subtitles, queue, gestures, fullscreen, PiP, repeat and sleep timer retained.

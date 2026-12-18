@@ -9,19 +9,21 @@
 <title>FramePlay · Media Player</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="cinema.css?v=11">
 <script src="vendor/hls-1.7.4.min.js" defer></script>
-<script type="module" src="app.js?v=10"></script>
+<script type="module" src="app.js?v=11"></script>
 </head>
 <body>
 <header class="top">
   <a class="brand" href="#home" data-icon="home"><span class="mark" aria-hidden="true">▶</span>FramePlay</a>
   <nav class="navigation" aria-label="Library sections">
-    <a href="#home" data-icon="home">Home</a><a href="#movies" data-icon="movies">Movies</a><a href="#shows" data-icon="shows">TV Shows</a><a href="#sources" data-icon="sources">Sources</a>
+    <a href="#home" data-icon="home">Home</a><a href="#movies" data-icon="movies">Movies</a><a href="#shows" data-icon="shows">TV Shows</a><a href="#watchlist" data-icon="bookmark">My List</a><a href="#sources" data-icon="sources">Sources</a>
   </nav>
   <div class="top-actions"><label class="header-search"><span class="sr-only">Search all media</span><input id="global-search" type="search" placeholder="Search movies, shows…"></label><button class="quiet" id="search-open" aria-label="Search library" title="Search library"></button><button class="quiet" id="settings-open" aria-label="Settings" title="Settings">⚙</button><button class="accent" id="add" aria-label="Add media">+ Add media</button></div>
 </header>
 <main id="main"></main>
+<input id="bulk-files" type="file" accept="video/*,.mkv,.mov,.m4v,.avi,.ts" multiple hidden><input id="bulk-folder" type="file" webkitdirectory multiple hidden>
 <dialog id="editor">
   <form id="media-form">
     <div class="dialog-head"><h2 id="editor-title">Add media</h2><button type="button" class="quiet" data-close="editor" aria-label="Close">✕</button></div>
@@ -34,10 +36,12 @@
       <label>Series<input name="series" maxlength="200"></label>
       <div class="split"><label>Season<input name="season" type="number" min="0" max="999"></label><label>Episode<input name="episode" type="number" min="1" max="9999"></label></div>
     </div>
+    <div class="metadata-lookup"><button type="button" id="lookup-metadata">Match artwork &amp; metadata</button><div id="metadata-results" class="metadata-results" role="status"></div></div>
     <label>Poster URL<input name="poster" type="url"></label>
     <label>Backdrop URL<input name="backdrop" type="url"></label>
     <label>Subtitle URL (.vtt or .srt)<input name="subtitle" type="url"></label>
     <label>Description<textarea name="description" rows="2" maxlength="1500"></textarea></label>
+    <label>Genres (comma separated)<input name="genres"></label><label>Cast (comma separated)<input name="cast"></label><div class="split"><label>Runtime (minutes)<input name="runtime" type="number" min="0"></label><label>Age rating<input name="certification" maxlength="30"></label></div><div class="split"><label>Rating (with source)<input name="rating" maxlength="60"></label><label>IMDb ID<input name="imdbid" placeholder="tt…"></label></div>
     <p id="editor-error" class="error" role="alert" hidden></p>
     <div class="actions"><button type="button" class="quiet danger" id="remove" hidden>Remove</button><button type="submit" class="accent">Save to library</button></div>
   </form>
@@ -78,6 +82,7 @@
       <button id="info-from-options" class="info-link">Playback information &amp; quality</button>
       <label>Picture sizing<select id="picture-fit"><option value="contain">Fit to screen</option><option value="cover">Fill screen (crop)</option><option value="fill">Stretch to screen</option></select></label>
       <label>Sleep timer<select id="sleep-timer"><option value="0">Off</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option></select></label><p id="sleep-status" role="status" class="muted"></p>
+      <button id="airplay" class="info-link" hidden>AirPlay</button><div id="chapter-options" hidden><h3>Chapters</h3><div id="chapter-list"></div></div>
       <h3>A–B repeat</h3><p id="repeat-status" role="status" class="muted">Choose the start and end of a scene.</p><div class="repeat-actions"><button id="repeat-a">Set A</button><button id="repeat-b">Set B</button><button id="repeat-clear">Clear</button></div>
       <div class="queue-heading"><h3>Up next</h3><button id="queue-next">Play next</button></div><p id="queue-status" role="status" class="muted"></p><div id="queue-list"></div>
     </section>
@@ -111,15 +116,15 @@
     <nav class="settings-nav" aria-label="Settings categories"><button data-settings="playback" aria-current="page">Playback</button><button data-settings="appearance">Appearance</button><button data-settings="subtitles">Subtitles</button><button data-settings="library">Library</button><button data-settings="features">Features</button><button data-settings="about">About</button></nav>
     <div class="settings-content">
       <section class="settings-page" data-setting-page="playback"><h2>Playback</h2><p class="muted">Make it your player.</p>
-        <div class="settings-group"><label class="setting-row"><span>Rewind interval</span><select id="rewind-setting"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option></select></label><label class="setting-row"><span>Forward interval</span><select id="forward-setting"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label><label class="check"><span>Resume playback</span><input type="checkbox" id="resume-setting"></label></div>
+        <div class="settings-group"><label class="setting-row"><span>Rewind interval</span><select id="rewind-setting"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option></select></label><label class="setting-row"><span>Forward interval</span><select id="forward-setting"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label><label class="check"><span>Resume playback</span><input type="checkbox" id="resume-setting"></label><label class="check"><span>Automatically play next episode</span><input type="checkbox" id="autoNext-setting"></label></div>
         <div class="settings-group"><label class="check"><span>Double-tap and swipe gestures</span><input type="checkbox" id="gestures-setting"></label><label class="check"><span>Seek thumbnails</span><input type="checkbox" id="thumb-setting"></label></div>
         <p class="settings-note muted">Auto prefers the highest available quality and adapts within the versions your media source provides.</p>
       </section>
       <section class="settings-page" data-setting-page="appearance" hidden><h2>Appearance</h2><p class="muted">Your library, your way.</p><div class="settings-group"><label class="setting-row"><span>Theme</span><select id="theme-setting"><option value="dark">Dark</option><option value="black">True black</option><option value="light">Light</option></select></label><label class="setting-row"><span>Library poster columns</span><select id="columns-setting"><option value="2">2 columns</option><option value="3">3 columns</option><option value="4">4 columns</option></select></label><label class="check"><span>Show title information</span><input type="checkbox" id="metadata-setting"></label></div></section>
       <section class="settings-page" data-setting-page="subtitles" hidden><h2>Subtitles</h2><p class="muted">Applied to text tracks in the web player.</p><div class="settings-group"><label class="setting-row"><span>Text size</span><select id="subtitleSize-setting"><option value="18">Small</option><option value="24">Medium</option><option value="32">Large</option></select></label><label class="setting-row"><span>Text colour</span><select id="subtitleColor-setting"><option value="white">White</option><option value="yellow">Yellow</option><option value="#52dfc0">Mint</option></select></label><label class="check"><span>Text background</span><input type="checkbox" id="subtitleBackground-setting"></label></div><div class="subtitle-demo"><span id="subtitle-demo-text">Your next favourite scene.</span></div><p class="settings-note muted">Subtitle styling depends on the browser. Embedded image subtitles need native playback.</p></section>
-      <section class="settings-page" data-setting-page="library" hidden><h2>Library</h2><p class="muted">Media and progress on this device.</p><div class="settings-group"><button class="settings-link" id="manage-sources">Manage sources<span>›</span></button><button class="settings-link" id="manage-watchlist">Your watchlist<span>›</span></button><button class="settings-link" id="export-library">Export library<span>↓</span></button><label class="settings-link import-label">Import library<input type="file" id="import-library" accept="application/json,.json"><span>+</span></label></div><p id="library-message" role="status" class="muted settings-note"></p><p class="settings-note muted">Export saves your media links, preferences, watchlist and progress. Local video files stay on your device.</p></section>
+      <section class="settings-page" data-setting-page="library" hidden><h2>Library</h2><p class="muted">Media and progress on this device.</p><div class="settings-group"><button class="settings-link" id="manage-sources">Manage sources<span>›</span></button><button class="settings-link" id="manage-watchlist">Your watchlist<span>›</span></button><button class="settings-link" id="export-library">Export library<span>↓</span></button><label class="settings-link import-label">Import library<input type="file" id="import-library" accept="application/json,.json"><span>+</span></label></div><div class="settings-group"><h3>Metadata provider</h3><label>Your MDBList API key<input id="metadata-key" type="password" autocomplete="off" placeholder="Personal API key"></label><button id="save-metadata-key">Save API key</button><p id="metadata-message" class="muted" role="status"></p><p class="muted compact">Stored on this browser only. Sent directly to MDBList when matching a title. <a href="https://mdblist.com/" target="_blank" rel="noopener noreferrer">MDBList</a></p></div><p id="library-message" role="status" class="muted settings-note"></p><p class="settings-note muted">Export saves your media links, preferences, watchlist and progress. Local video files stay on your device.</p></section>
       <section class="settings-page" data-setting-page="features" hidden><h2>Feature catalogue</h2><p class="muted">Web player and the full native Plozz baseline. Native source is included, but device verification and some service registrations are still needed.</p><label class="feature-search">Find a feature<input id="feature-search" type="search" placeholder="AirPlay, subtitles, iCloud…"></label><p id="feature-count" class="muted"></p><div id="feature-list"></div></section>
-      <section class="settings-page" data-setting-page="about" hidden><h2>FramePlay</h2><p class="muted">Your media. Beautifully played.</p><div class="about-mark">F<span>▶</span></div><p class="about-copy">FramePlay web player. Complete Plozz native source is retained for iPhone, iPad and Apple TV. The native iOS app uses the complete Plozz source by Brandon Moore and contributors, with its GPLv3 licence and App Store Exception preserved.</p><a class="text-link" href="https://github.com/waqaarhussain/frameplay" target="_blank" rel="noopener noreferrer">Source & credits</a><p class="settings-note muted">Web build 10 · FramePlay layout<br>Direct FTP, SFTP and SMB connections run in the native app. Use HTTPS media and catalogues in this browser.</p></section>
+      <section class="settings-page" data-setting-page="about" hidden><h2>FramePlay</h2><p class="muted">Your media. Beautifully played.</p><div class="about-mark">F<span>▶</span></div><p class="about-copy">FramePlay web player. Complete Plozz native source is retained for iPhone, iPad and Apple TV. The native iOS app uses the complete Plozz source by Brandon Moore and contributors, with its GPLv3 licence and App Store Exception preserved.</p><a class="text-link" href="https://github.com/waqaarhussain/frameplay" target="_blank" rel="noopener noreferrer">Source & credits</a><p class="settings-note muted">Web build 11 · Cinema library<br>Direct FTP, SFTP and SMB connections run in the native app. Use HTTPS media and catalogues in this browser.</p></section>
     </div>
   </div>
 </dialog>
@@ -132,7 +137,7 @@
       <p class="eyebrow" id="details-kind"></p><h1 id="details-title"></h1>
       <p id="details-facts" class="muted"></p>
       <div class="actions"><button id="details-play" class="accent">Play</button><button id="details-queue" class="quiet" type="button">Add to queue</button><button id="details-bookmark" class="quiet circle" aria-label="Add to watchlist"></button></div>
-      <h2>Overview</h2><p id="details-description"></p>
+      <h2>Overview</h2><p id="details-description"></p><div id="details-extras"></div>
     </div>
   </div>
 </dialog>
