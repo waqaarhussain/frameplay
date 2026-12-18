@@ -16,6 +16,8 @@ Video bitstream, HDR rendering and Atmos output are separate checks. The player 
 
 The player has a seek bar and timestamp previews, subtitle and available audio track selection, SRT and WebVTT file support, fullscreen and selectable speed. Double-tap either half of the picture to skip back or forward. Swipe across the picture to scrub. Settings adjust skip intervals and enable or disable gestures, seek previews and resume. Apple's sample has frame thumbnails. Personal media shows supplied artwork and the target timestamp.
 
+**Dolby Vision + Atmos test:** a 30-second HLS excerpt from [Dolby’s original developer demo](https://media.developer.dolby.com/DolbyVision_Atmos/profile5_HLS/master.m3u8), with 3840 × 2160 and 1920 × 1080 Dolby Vision Profile 5 renditions at 59.94 fps and Dolby Digital Plus Atmos (16/JOC). The local test playlists reference the first 15 original CDN segments; no video or audio is re-encoded. This test requires internet access and compatible Dolby decoding; use the existing Apple or H.264 samples for unsupported devices. Dolby output must still be confirmed on the physical device.
+
 ## Connect a library
 
 Use **Add media** for an HTTPS HLS/MP4 URL or a device file. Device files are available until the page is closed. The browser saves links, posters, catalogue records, settings and progress in local storage. Imported artwork is supplied by the catalogue. Media files are streamed by the device from the origin.
