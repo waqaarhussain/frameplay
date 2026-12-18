@@ -1,4 +1,5 @@
 import { featureGroups } from './features.js';
+import { parseHlsMaster, levelVariant, suppliedVariant, matchVariants, describeVariants, resolutionLabel } from './playback-info.js?v=9';
 import { rankSources } from './quality.js';
 import { elapsed, httpsUrl, mediaItem, subtitleVtt } from './library.js';
 
@@ -531,6 +532,8 @@ function tryPlay() {
 function play(item) {
   if (active) remember(true);
   resetRepeat();
+  playbackSession?.manifestAbort?.abort();
+  closeInfo();
   $('#playback-options').hidden = true;
   destroyHls();
   active = item;
@@ -573,19 +576,173 @@ function updatePlayback() {
   revealControls();
 }
 
-function playbackStatus() {
-  if (!active || video.error || !video.videoWidth) return;
-  const dimensions = video.videoWidth + ' × ' + video.videoHeight;
-  status.textContent = 'Auto · ' + dimensions + ' currently playing' +
-    (active.kind === 'sample' ? ' · HDR and Atmos output depend on the device.' : '');
+function currentSource(session) {
+  return session.override?.source || session.sources[session.index];
 }
+
+function qualityChoices(session) {
+  const choices = [{ id: 'auto', label: 'Auto (recommended)' }];
+  const file = session.item.id === 'dolby-atmos-30s' ? 'dolby-demo-fixed-' :
+    ['dolby-2160', 'dolby-auto'].includes(session.item.id) ? 'apple-dolby-' : null;
+  if (file) {
+    for (const height of [2160, 1080]) choices.push({
+      id: 'fixed:' + height,
+      label: (height === 2160 ? '4K UHD' : '1080p') + ' · Dolby Vision / Atmos',
+      source: { url: new URL(file + height + '.m3u8', location.href).href }
+    });
+    return choices;
+  }
+  if (session.sources.length > 1) {
+    session.sources.forEach((source, index) => {
+      const height = source.video?.height;
+      choices.push({ id: 'source:' + index, label: height ? resolutionLabel(height, source.video?.width) + ' · Source ' + (index + 1) : 'Source ' + (index + 1), source });
+    });
+  }
+  if (hlsEngine?.levels?.length > 1) {
+    hlsEngine.levels.forEach((level, index) => {
+      const v = levelVariant(level);
+      choices.push({ id: 'level:' + index, label: resolutionLabel(v.height, v.width) +
+        (v.peak ? ' · ' + (v.peak / 1e6).toFixed(1) + ' Mb/s' : '') + (v.hdr ? ' · ' + v.hdr : '') });
+    });
+  }
+  return choices;
+}
+
+function currentVariants(session) {
+  const level = hlsEngine?.levels?.[hlsEngine.currentLevel];
+  const width = !session.failed && video.readyState >= 1 ? video.videoWidth : 0;
+  const height = !session.failed && video.readyState >= 1 ? video.videoHeight : 0;
+  const matches = width && height ? matchVariants(session.variants || [], width, height) : (session.variants || []);
+  if (level && width && width === level.width && height === level.height) {
+    const v = levelVariant(level);
+    const exact = matches.filter(x => x.peak === v.peak && (!v.codecs || x.codecs === v.codecs));
+    return exact.length ? exact : matches.length ? matches : [v];
+  }
+  if (matches.length) return matches;
+  const supplied = suppliedVariant(currentSource(session));
+  return supplied ? [supplied] : [];
+}
+
+function renderPlaybackInfo() {
+  const session = playbackSession;
+  if (!session || !active) return;
+  const choices = qualityChoices(session);
+  if (!choices.some(c => c.id === session.selected)) choices.push({ id: session.selected, label: session.selectedLabel || 'Previously selected quality' });
+  const select = $('#quality-select');
+  const signature = JSON.stringify(choices.map(c => [c.id, c.label]));
+  if (select.dataset.signature !== signature) {
+    select.replaceChildren(...choices.map(c => new Option(c.label, c.id)));
+    select.dataset.signature = signature;
+  }
+  select.value = session.selected;
+  select.disabled = !session.sources.length || choices.length === 1;
+  $('#quality-note').textContent = session.failed ? (session.selected === 'auto' ? 'Automatic playback could not start. Try another available quality or video.' : 'This quality could not play. Choose Auto or another quality.') :
+    choices.length > 1 ? 'Auto adapts to your device and connection. Manual quality depends on device support.' :
+    'Only automatic quality or a single source is available for this video.';
+  const width = video.readyState >= 1 && !session.failed ? video.videoWidth : 0;
+  const height = video.readyState >= 1 && !session.failed ? video.videoHeight : 0;
+  $('#stat-resolution').textContent = width && height ? resolutionLabel(height, width) + ' · ' + width + ' × ' + height : 'Not reported yet';
+  $('#stat-mode').textContent = session.selected === 'auto' ? 'Auto' : (session.selectedLabel || 'Manual');
+  const variants = currentVariants(session);
+  const facts = describeVariants(variants);
+  for (const key of ['codec', 'hdr', 'audio', 'fps', 'bitrate']) $('#stat-' + key).textContent = facts[key];
+  $('#stat-evidence').textContent = variants.length > 1 ? (width && height ? 'Multiple advertised variants match this size. The exact rendition is not exposed by the browser.' : 'Available source variants. No playing rendition has been confirmed.') :
+    variants.length ? 'Formats from the stream or supplied source metadata. Resolution reported by the video element.' :
+    session.inspecting ? 'Reading stream information…' : 'Format information is unavailable for this source or browser.';
+}
+
+function playbackStatus() {
+  if (!active || !playbackSession) return;
+  renderPlaybackInfo();
+  if (playbackSession.failed || !playbackSession.started || video.error || video.readyState < 1 || !video.videoWidth) return;
+  const facts = describeVariants(currentVariants(playbackSession));
+  const hdr = facts.hdr.startsWith('Dolby Vision') ? ' · DV (source)' :
+    facts.hdr === 'PQ HDR' || facts.hdr === 'HLG HDR' ? ' · ' + facts.hdr + ' (source)' : '';
+  status.textContent = (playbackSession.selected === 'auto' ? 'Auto' : 'Manual') + ' · ' +
+    resolutionLabel(video.videoHeight, video.videoWidth) + hdr;
+}
+
+async function inspectManifest(session, url) {
+  session.manifestAbort?.abort();
+  session.variants = [];
+  session.inspecting = true;
+  const controller = new AbortController();
+  session.manifestAbort = controller;
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const response = await fetch(url, { signal: controller.signal, credentials: 'same-origin' });
+    if (!response.ok) throw new Error('Manifest unavailable');
+    const variants = parseHlsMaster(await response.text());
+    if (playbackSession === session && session.manifestAbort === controller) session.variants = variants;
+  } catch { /* A browser can play a manifest it cannot inspect. */ }
+  finally {
+    clearTimeout(timer);
+    if (playbackSession === session && session.manifestAbort === controller) {
+      session.inspecting = false;
+      playbackStatus();
+    }
+  }
+}
+
+function closeInfo() {
+  $('#playback-info').hidden = true;
+  $('#info-toggle').setAttribute('aria-expanded', 'false');
+}
+
+function openInfo() {
+  $('#tracks').hidden = true;
+  $('#playback-options').hidden = true;
+  $('#playback-info').hidden = false;
+  $('#info-toggle').setAttribute('aria-expanded', 'true');
+  renderPlaybackInfo();
+  revealControls();
+}
+
+$('#quality-select').onchange = event => {
+  const session = playbackSession;
+  if (!session || !session.sources.length) return;
+  const choice = qualityChoices(session).find(c => c.id === event.target.value);
+  if (!choice || choice.id === session.selected) return;
+  const previousSelection = session.selected;
+  session.selected = choice.id;
+  session.selectedLabel = choice.label;
+  if (choice.id.startsWith('level:') && hlsEngine && !session.failed) {
+    hlsEngine.currentLevel = Number(choice.id.slice(6));
+    playbackStatus();
+    return;
+  }
+  if (choice.id === 'auto' && previousSelection.startsWith('level:') && hlsEngine && !session.failed && !session.override) {
+    hlsEngine.currentLevel = -1;
+    playbackStatus();
+    return;
+  }
+  if (video.readyState >= 1 && !session.failed) {
+    session.resumeTime = video.currentTime;
+    session.keepPaused = video.paused;
+    remember(true);
+  }
+  session.failed = false;
+  session.started = false;
+  session.override = choice.source ? choice : null;
+  session.index = 0;
+  video.pause();
+  destroyHls();
+  video.removeAttribute('src');
+  video.load();
+  status.textContent = 'Switching quality…';
+  startPlayback(session);
+};
 
 video.onresize = playbackStatus;
 video.onloadedmetadata = () => {
   if (!active) return;
   seek.disabled = !Number.isFinite(video.duration) || video.duration <= 0;
   const previous = playbackSession?.resumeTime ?? (settings.resume ? progress[active.id]?.time : 0);
-  if (previous > 0 && previous < video.duration - 2) video.currentTime = previous;
+  if (previous > 0 && Number.isFinite(video.duration)) {
+    if (playbackSession?.resumeTime !== null && playbackSession?.resumeTime !== undefined) video.currentTime = Math.min(previous, Math.max(0, video.duration - 0.1));
+    else if (previous < video.duration - 2) video.currentTime = previous;
+  }
+  video.playbackRate = Number($('#speed').value);
   if (playbackSession) playbackSession.resumeTime = null;
   updateTimeline();
   playbackStatus();
@@ -618,7 +775,9 @@ player.onclose = () => {
   if (video.webkitPresentationMode === 'picture-in-picture') video.webkitSetPresentationMode('inline');
   remember(true);
   active = null;
+  playbackSession?.manifestAbort?.abort();
   playbackSession = null;
+  closeInfo();
   destroyHls();
   playerContent.classList.remove('expanded');
   updateFullscreenButton();
@@ -934,6 +1093,7 @@ function icon(name) {
     left: 'm15 5-7 7 7 7',
     right: 'm9 5 7 7-7 7',
     more: 'M5 12h.01M12 12h.01M19 12h.01',
+    info: 'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 11v6M12 7h.01',
     pip: 'M3 4h18v16H3zM12 11h7v7h-7z',
     volume: 'M11 4 6 8H3v8h3l5 4zM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14',
     muted: 'M11 4 6 8H3v8h3l5 4zM16 9l6 6m0-6-6 6'
@@ -963,7 +1123,7 @@ function decorateChrome() {
   });
   for (const [selector, name] of [
     ['#settings-open', 'settings'], ['#search-open', 'search'],
-    ['#pip', 'pip'], ['#mute', 'volume'], ['#small-toggle', 'play'], ['#tracks-close', 'close'],
+    ['#info-toggle', 'info'], ['#info-close', 'close'], ['#pip', 'pip'], ['#mute', 'volume'], ['#small-toggle', 'play'], ['#tracks-close', 'close'],
     ['#toggle', 'play'], ['#track-toggle', 'captions'], ['#fullscreen', 'fullscreen']
   ]) $(selector).replaceChildren(icon(name));
   $('#add').replaceChildren(icon('plus'));
@@ -1005,15 +1165,21 @@ function startPlayback(session) {
   session.started = false;
   destroyHls();
   const item = session.item;
-  const url = session.sources[session.index].url;
+  const url = currentSource(session).url;
   const isHls = !item.blob && new URL(url).pathname.toLowerCase().endsWith('.m3u8');
+  session.manifestAbort?.abort();
+  session.manifestAbort = null;
+  session.variants = [];
+  session.inspecting = false;
+  if (isHls) inspectManifest(session, url);
+  renderPlaybackInfo();
   const Hls = window.Hls;
   const nativeHls = video.canPlayType('application/vnd.apple.mpegurl');
   const preferNative = Boolean(nativeHls);
   if (!isHls || preferNative) {
     session.started = true;
     video.src = url;
-    tryPlay();
+    if (!session.keepPaused) tryPlay();
     return;
   }
   if (!Hls?.isSupported()) {
@@ -1031,8 +1197,10 @@ function startPlayback(session) {
   engine.on(Hls.Events.MANIFEST_PARSED, () => {
     if (hlsEngine !== engine) return;
     renderTracks();
-    tryPlay();
+    renderPlaybackInfo();
+    if (!session.keepPaused) tryPlay();
   });
+  engine.on(Hls.Events.LEVEL_SWITCHED, () => { if (hlsEngine === engine) playbackStatus(); });
   for (const event of [
     Hls.Events.AUDIO_TRACKS_UPDATED, Hls.Events.AUDIO_TRACK_SWITCHED,
     Hls.Events.SUBTITLE_TRACKS_UPDATED, Hls.Events.SUBTITLE_TRACK_SWITCH
@@ -1055,12 +1223,13 @@ function startPlayback(session) {
 }
 
 async function preparePlayback(item) {
-  const session = { item, sources: [], index: 0, resumeTime: null, started: false };
+  const session = { item, sources: [], index: 0, resumeTime: null, started: false, selected: 'auto', variants: [], override: null, failed: false, keepPaused: false };
   playbackSession = session;
   video.pause();
   video.removeAttribute('src');
   video.load();
   status.textContent = 'Checking playback support…';
+  renderPlaybackInfo();
   const candidates = item.blob ? [{ url: item.blob }] : [
     ...(item.sources || []), { url: item.url }
   ];
@@ -1088,14 +1257,26 @@ function nextSource(session, message) {
   if (playbackSession !== session || !player.open) return;
   session.resumeTime = Number.isFinite(video.currentTime) && video.currentTime > 0
     ? video.currentTime : session.resumeTime;
-  if (++session.index < session.sources.length) {
+  if (session.selected !== 'auto') {
+    session.started = false;
+    session.failed = true;
+    destroyHls();
+    video.pause();
+    status.textContent = 'Selected quality could not play. Choose Auto or another quality.';
+    renderPlaybackInfo();
+    return;
+  }
+  if (session.index + 1 < session.sources.length) {
+    session.index++;
     status.textContent = 'Switching to a compatible version…';
     startPlayback(session);
   } else {
     session.started = false;
     destroyHls();
     video.pause();
+    session.failed = true;
     status.textContent = message;
+    renderPlaybackInfo();
   }
 }
 
@@ -1134,7 +1315,7 @@ function revealControls() {
   playerContent.classList.remove('controls-hidden');
   if (player.open && !video.paused) {
     chromeTimer = setTimeout(() => {
-      if (!scrubbing && $('#tracks').hidden && $('#playback-options').hidden && !playerContent.querySelector(':focus-visible')) {
+      if (!scrubbing && $('#tracks').hidden && $('#playback-options').hidden && $('#playback-info').hidden && !playerContent.querySelector(':focus-visible')) {
         playerContent.classList.add('controls-hidden');
       }
     }, 3500);
@@ -1260,12 +1441,15 @@ $('#queue-next').onclick = playNextQueued;
 $('#options-toggle').replaceChildren(icon('more'));
 $('#options-toggle').onclick = () => {
   $('#playback-options').hidden = !$('#playback-options').hidden;
-  if (!$('#playback-options').hidden) { $('#tracks').hidden = true; renderQueue(); updateRepeatControls(); }
+  if (!$('#playback-options').hidden) { closeInfo(); $('#tracks').hidden = true; renderQueue(); updateRepeatControls(); }
   revealControls();
 };
 $('#options-close').replaceChildren(icon('close'));
 $('#options-close').onclick = () => { $('#playback-options').hidden = true; revealControls(); };
-$('#track-toggle').addEventListener('click', () => { $('#playback-options').hidden = true; });
+$('#track-toggle').addEventListener('click', () => { closeInfo(); $('#playback-options').hidden = true; });
+$('#info-toggle').onclick = () => { if ($('#playback-info').hidden) openInfo(); else { closeInfo(); revealControls(); } };
+$('#info-close').onclick = () => { closeInfo(); revealControls(); };
+$('#info-from-options').onclick = openInfo;
 const fitModes = ['contain', 'cover', 'fill'];
 const storedFit = get('pictureFit', 'contain');
 $('#picture-fit').value = fitModes.includes(storedFit) ? storedFit : 'contain';

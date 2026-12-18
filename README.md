@@ -10,13 +10,15 @@ FramePlay is an iPhone-first media player. This repository contains its installa
 
 ## Playback
 
-Both Apple showcase entries use the full adaptive master. The browser chooses a compatible video and audio rendition, and adjusts quality for the connection. HLS.js uses Media Capabilities checks where available. The player reports current video dimensions beside Auto. A 4K rendition is available when supported, without a cap based on the player window size.
+Both Apple showcase entries use the full adaptive master. The browser chooses a compatible video and audio rendition, and adjusts quality for the connection. HLS.js uses Media Capabilities checks where available. The player reports the current video resolution in the playback status. A 4K rendition is available when supported, without a cap based on the player window size.
 
 Video bitstream, HDR rendering and Atmos output are separate checks. The player displays browser-reported video dimensions. Verify HDR and Atmos with the device and playback chain. Sample video and preview frames are sourced from [Apple's developer playback example](https://developer.apple.com/streaming/examples/advanced-stream-dv-atmos.html).
 
 The player has a seek bar and timestamp previews, subtitle and available audio track selection, SRT and WebVTT file support, fullscreen and selectable speed. Double-tap either half of the picture to skip back or forward. Swipe across the picture to scrub. Settings adjust skip intervals and enable or disable gestures, seek previews and resume. Apple's sample has frame thumbnails. Personal media shows supplied artwork and the target timestamp.
 
 **Dolby Vision + Atmos test:** a 30-second HLS excerpt from [Dolby’s original developer demo](https://media.developer.dolby.com/DolbyVision_Atmos/profile5_HLS/master.m3u8), with 3840 × 2160 and 1920 × 1080 Dolby Vision Profile 5 renditions at 59.94 fps and Dolby Digital Plus Atmos (16/JOC). The local test playlists reference the first 15 original CDN segments; no video or audio is re-encoded. This test requires internet access and compatible Dolby decoding; use the existing Apple or H.264 samples for unsupported devices. Dolby output must still be confirmed on the physical device.
+
+**Playback information (web build 9):** tap the information icon during playback or open Playback options → Playback information & quality. View browser-reported resolution, quality mode, advertised video codec, HDR format, audio format, frame rate and stream bitrate. Auto is the default. The Dolby demo and Apple trailer provide fixed 4K UHD and 1080p Dolby Vision/Atmos choices; HLS.js can also select available adaptive levels, and separately supplied versions can be selected. A manual quality change attempts to retain the playhead and paused state; unsupported manual choices report an error rather than silently switching to Auto. Native Safari selects the quality of ordinary adaptive masters automatically unless separate versions are supplied. Metadata is not proof that the device is rendering Dolby Vision or delivering Atmos. When a source cannot reveal these details, they are marked as not reported.
 
 ## Connect a library
 

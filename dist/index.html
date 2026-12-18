@@ -9,9 +9,9 @@
 <title>FramePlay · Media Player</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script src="vendor/hls-1.7.4.min.js" defer></script>
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </head>
 <body>
 <header class="top">
@@ -48,6 +48,7 @@
     <header class="player-head player-chrome">
       <button class="quiet" data-close="player" aria-label="Close player"></button>
       <div><p class="eyebrow">Now playing</p><h2 id="player-title"></h2></div>
+      <button class="quiet" id="info-toggle" aria-label="Playback information" title="Playback information" aria-expanded="false" aria-controls="playback-info"></button>
       <button class="quiet" id="pip" aria-label="Picture in picture" title="Picture in picture"></button>
     </header>
     <div class="transport player-chrome" aria-label="Playback controls">
@@ -74,6 +75,7 @@
     </footer>
     <section id="playback-options" hidden aria-label="Playback options">
       <div class="sheet-head"><h2>Playback options</h2><button id="options-close" class="quiet" aria-label="Close playback options">✕</button></div>
+      <button id="info-from-options" class="info-link">Playback information &amp; quality</button>
       <label>Picture sizing<select id="picture-fit"><option value="contain">Fit to screen</option><option value="cover">Fill screen (crop)</option><option value="fill">Stretch to screen</option></select></label>
       <label>Sleep timer<select id="sleep-timer"><option value="0">Off</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option></select></label><p id="sleep-status" role="status" class="muted"></p>
       <h3>A–B repeat</h3><p id="repeat-status" role="status" class="muted">Choose the start and end of a scene.</p><div class="repeat-actions"><button id="repeat-a">Set A</button><button id="repeat-b">Set B</button><button id="repeat-clear">Clear</button></div>
@@ -84,6 +86,22 @@
       <label>Subtitles<select id="captions"></select></label>
       <label id="audio-wrap" hidden>Audio<select id="audio"></select></label>
       <label class="file-button">Open subtitle file<input id="subtitle-file" type="file" accept=".srt,.vtt,text/vtt"></label>
+    </section>
+    <section id="playback-info" hidden aria-label="Playback information">
+      <div class="sheet-head"><h2>Playback information</h2><button id="info-close" class="quiet" aria-label="Close playback information"></button></div>
+      <label for="quality-select">Video quality<select id="quality-select"><option value="auto">Auto (recommended)</option></select></label>
+      <p id="quality-note" class="muted" role="status"></p>
+      <dl id="playback-stats">
+        <div><dt>Playing resolution</dt><dd id="stat-resolution">Not reported</dd></div>
+        <div><dt>Quality mode</dt><dd id="stat-mode">Auto</dd></div>
+        <div><dt>Video codec</dt><dd id="stat-codec">Not reported</dd></div>
+        <div><dt>HDR format</dt><dd id="stat-hdr">Not reported</dd></div>
+        <div><dt>Audio format</dt><dd id="stat-audio">Not reported</dd></div>
+        <div><dt>Frame rate</dt><dd id="stat-fps">Not reported</dd></div>
+        <div><dt>Stream bitrate</dt><dd id="stat-bitrate">Not reported</dd></div>
+      </dl>
+      <p id="stat-evidence" class="muted"></p>
+      <p class="info-disclaimer">HDR and Atmos are source metadata, not confirmation of your screen or speaker output. Bitrate and frame rate are advertised, not live measurements.</p>
     </section>
   </div>
 </dialog>
@@ -101,7 +119,7 @@
       <section class="settings-page" data-setting-page="subtitles" hidden><h2>Subtitles</h2><p class="muted">Applied to text tracks in the web player.</p><div class="settings-group"><label class="setting-row"><span>Text size</span><select id="subtitleSize-setting"><option value="18">Small</option><option value="24">Medium</option><option value="32">Large</option></select></label><label class="setting-row"><span>Text colour</span><select id="subtitleColor-setting"><option value="white">White</option><option value="yellow">Yellow</option><option value="#52dfc0">Mint</option></select></label><label class="check"><span>Text background</span><input type="checkbox" id="subtitleBackground-setting"></label></div><div class="subtitle-demo"><span id="subtitle-demo-text">Your next favourite scene.</span></div><p class="settings-note muted">Subtitle styling depends on the browser. Embedded image subtitles need native playback.</p></section>
       <section class="settings-page" data-setting-page="library" hidden><h2>Library</h2><p class="muted">Media and progress on this device.</p><div class="settings-group"><button class="settings-link" id="manage-sources">Manage sources<span>›</span></button><button class="settings-link" id="manage-watchlist">Your watchlist<span>›</span></button><button class="settings-link" id="export-library">Export library<span>↓</span></button><label class="settings-link import-label">Import library<input type="file" id="import-library" accept="application/json,.json"><span>+</span></label></div><p id="library-message" role="status" class="muted settings-note"></p><p class="settings-note muted">Export saves your media links, preferences, watchlist and progress. Local video files stay on your device.</p></section>
       <section class="settings-page" data-setting-page="features" hidden><h2>Feature catalogue</h2><p class="muted">Web player and the full native Plozz baseline. Native source is included, but device verification and some service registrations are still needed.</p><label class="feature-search">Find a feature<input id="feature-search" type="search" placeholder="AirPlay, subtitles, iCloud…"></label><p id="feature-count" class="muted"></p><div id="feature-list"></div></section>
-      <section class="settings-page" data-setting-page="about" hidden><h2>FramePlay</h2><p class="muted">Your media. Beautifully played.</p><div class="about-mark">F<span>▶</span></div><p class="about-copy">FramePlay web player. Complete Plozz native source is retained for iPhone, iPad and Apple TV. The native iOS app uses the complete Plozz source by Brandon Moore and contributors, with its GPLv3 licence and App Store Exception preserved.</p><a class="text-link" href="https://github.com/waqaarhussain/frameplay" target="_blank" rel="noopener noreferrer">Source & credits</a><p class="settings-note muted">Web build 7 · FramePlay layout<br>Direct FTP, SFTP and SMB connections run in the native app. Use HTTPS media and catalogues in this browser.</p></section>
+      <section class="settings-page" data-setting-page="about" hidden><h2>FramePlay</h2><p class="muted">Your media. Beautifully played.</p><div class="about-mark">F<span>▶</span></div><p class="about-copy">FramePlay web player. Complete Plozz native source is retained for iPhone, iPad and Apple TV. The native iOS app uses the complete Plozz source by Brandon Moore and contributors, with its GPLv3 licence and App Store Exception preserved.</p><a class="text-link" href="https://github.com/waqaarhussain/frameplay" target="_blank" rel="noopener noreferrer">Source & credits</a><p class="settings-note muted">Web build 9 · FramePlay layout<br>Direct FTP, SFTP and SMB connections run in the native app. Use HTTPS media and catalogues in this browser.</p></section>
     </div>
   </div>
 </dialog>
