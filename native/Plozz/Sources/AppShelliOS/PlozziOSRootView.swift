@@ -108,6 +108,7 @@ public struct PlozziOSRootView: View {
                 ICloudOnboardingView(onChoice: appModel.completeICloudOnboarding)
                     .environment(\.themePalette, resolvedPalette)
                     .environment(\.colorScheme, resolvedPalette.isLight ? .light : .dark)
+                    .safeAreaInset(edge: .bottom) { framePlayLocalSetupAction }
             } else if appModel.initialSetupRestoration.phase != .hidden {
                 ICloudRestorationView(
                     phase: appModel.initialSetupRestoration.phase,
@@ -118,6 +119,7 @@ public struct PlozziOSRootView: View {
                 )
                 .environment(\.themePalette, resolvedPalette)
                 .environment(\.colorScheme, resolvedPalette.isLight ? .light : .dark)
+                .safeAreaInset(edge: .bottom) { framePlayLocalSetupAction }
             } else {
                 appContent
                     .task { consumeDeferredPairingURL() }
@@ -156,6 +158,32 @@ public struct PlozziOSRootView: View {
             if let url = activity.webpageURL {
                 receivePairingURL(url)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var framePlayLocalSetupAction: some View {
+        if appModel.accounts.isEmpty && !appModel.managementRequiresParentalPIN {
+            Button {
+                if appModel.syncSetup.needsOnboardingChoice {
+                    appModel.completeICloudOnboarding(false)
+                } else {
+                    appModel.setSyncSetupEnabled(false)
+                }
+                if !appModel.syncSetup.isEnabled {
+                    appModel.enterFramePlayWithoutSources()
+                }
+            } label: {
+                Label("Skip setup and use FramePlay", systemImage: "arrow.right")
+                    .plozzPageActionLabel()
+            }
+            .plozzPageActionButton(role: .secondary)
+            .accessibilityIdentifier("frameplay-skip-icloud-setup")
+            .padding(.horizontal, 24)
+            .padding(.vertical, 12)
+            .frame(maxWidth: 480)
+            .frame(maxWidth: .infinity)
+            .environment(\.themePalette, resolvedPalette)
         }
     }
 

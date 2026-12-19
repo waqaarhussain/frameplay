@@ -53,37 +53,21 @@ if 'Read-only IPA member cannot be re-signed:' not in (root / 'tools/build-unsig
 replace('tools/build-unsigned-ipa.py', 'f"Plozz-{platform}-unsigned.ipa"', 'f"FramePlay-{platform}-unsigned.ipa"')
 replace('tools/tests/test_unsigned_ipa.py', 'com.thatcube.Plozz', 'com.waqaarhussain.FramePlay')
 replace('tools/tests/test_unsigned_ipa.py', 'Plozz-ios-unsigned.ipa', 'FramePlay-ios-unsigned.ipa')
-# Asset identifiers stay stable so all native layout and animation code stays
-# intact. Recolour vector logo artwork without changing its geometry.
+# Retain native asset identifiers; replace the legacy pixel mascot and wordmark.
+logo = '''<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<rect x="5" y="5" width="118" height="118" rx="28" fill="#10191C"/>
+<rect x="18" y="18" width="92" height="92" rx="23" fill="#167E75"/>
+<path d="M51 37 Q48 35 48 40 V88 Q48 93 52 90 L91 67 Q96 64 91 61 Z" fill="#F3FFFC"/>
+</svg>
+'''
+# A scalable, rounded monoline wordmark for asset-based surfaces.
+wordmark = '''<svg xmlns="http://www.w3.org/2000/svg" width="235" height="38" viewBox="0 0 235 38">
+<g fill="none" stroke="#52DFC0" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 32V6H22 M5 18H19 M29 32V6H40Q47 6 47 13Q47 20 40 20H29 M39 20L48 32 M54 32L64 6L74 32 M58 23H70 M81 32V6L93 22L105 6V32 M113 6H130 M113 6V32H131 M113 18H127 M139 32V6H150Q159 6 159 14Q159 22 150 22H139 M166 6V32H182 M185 32L195 6L205 32 M189 23H201 M212 6L222 20L232 6 M222 20V32"/>
+</g></svg>
+'''
 for catalogue in ('App/Resources/Assets.xcassets', 'App/PlozziOS/Assets.xcassets'):
-    for asset in (root / catalogue).glob('Plozz*/*.svg'):
-        content = asset.read_text()
-        content = re.sub(r'#00a4dc', '#52DFC0', content, flags=re.I)
-        content = re.sub(r'#72daff', '#9CF3DF', content, flags=re.I)
-        asset.write_text(content)
-# The native logo wordmark is vector geometry, so replace it with a simple
-# vector FramePlay wordmark while retaining the resource and Swift symbols.
-glyphs = {
-    'f': ['0111','0100','1110','0100','0100','0100','0100'],
-    'r': ['0000','0000','1011','1100','1000','1000','1000'],
-    'a': ['0000','0000','0110','0001','0111','1001','0111'],
-    'm': ['00000','00000','11010','10101','10101','10101','10101'],
-    'e': ['0000','0000','0110','1001','1111','1000','0111'],
-    'p': ['0000','0000','1110','1001','1110','1000','1000'],
-    'l': ['110','010','010','010','010','010','011'],
-    'y': ['0000','0000','1001','1001','0111','0001','1110'],
-}
-paths = []
-x = 0
-for letter in 'frameplay':
-    rows = glyphs[letter]
-    for y, row in enumerate(rows):
-        for col, bit in enumerate(row):
-            if bit == '1':
-                paths.append(f'M{x + col * 2} {7 + y * 2}h2v2h-2z')
-    x += (len(rows[0]) + 1) * 2
-wordmark = f'<svg xmlns="http://www.w3.org/2000/svg" width="{x}" height="28" viewBox="0 0 {x} 28" role="img" aria-label="FramePlay"><title>FramePlay</title><path fill="#52DFC0" d="{"".join(paths)}"/></svg>\n'
-for catalogue in ('App/Resources/Assets.xcassets', 'App/PlozziOS/Assets.xcassets'):
+    (root / catalogue / 'PlozzLogo.imageset/plozz_logo.svg').write_text(logo)
     (root / catalogue / 'PlozzWordmark.imageset/plozz-wordmark.svg').write_text(wordmark)
 # Update product mentions in user-facing Swift text without renaming modules,
 # resource identifiers, API routes, copyright notices or attribution records.

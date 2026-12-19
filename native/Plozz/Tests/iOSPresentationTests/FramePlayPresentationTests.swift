@@ -1,4 +1,5 @@
 #if os(iOS)
+import AVFoundation
 import CoreUI
 import SwiftUI
 import UIKit
@@ -7,6 +8,20 @@ import XCTest
 
 @MainActor
 final class FramePlayPresentationTests: XCTestCase {
+    func testSampleUsesNativePublicHLSAndThirtySecondLimit() throws {
+        for (sample, host) in [(FramePlaySample.dolby, "media.developer.dolby.com"),
+                               (.apple, "devstreaming-cdn.apple.com")] {
+            let url = try XCTUnwrap(sample.url)
+            XCTAssertEqual(url.host, host)
+            XCTAssertEqual(url.scheme, "https")
+            XCTAssertEqual(url.pathExtension, "m3u8")
+            let item = try XCTUnwrap(sample.makeItem())
+            XCTAssertEqual(item.forwardPlaybackEndTime.seconds, 30, accuracy: 0.01)
+            XCTAssertEqual(item.preferredPeakBitRate, 0)
+            XCTAssertEqual(item.preferredMaximumResolution, CGSize(width: 3840, height: 2160))
+        }
+    }
+
     func testSleepTimerExpiresOnceAndCanBeCancelled() {
         let model = FramePlayPlaybackToolsModel()
         let now = Date(timeIntervalSince1970: 1_000)

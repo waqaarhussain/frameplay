@@ -22,6 +22,18 @@ struct PlozziOSOnboardingView: View {
                     VStack(spacing: 32) {
                         Spacer(minLength: geo.size.height * (AppReleaseChannel.current.isBeta ? 0.02 : 0.08))
                         header
+                        VStack(spacing: 12) {
+                            Button {
+                                if appModel.syncSetup.isEnabled { appModel.setSyncSetupEnabled(false) }
+                                appModel.enterFramePlayWithoutSources()
+                            } label: {
+                                Label("Skip setup for now", systemImage: "arrow.right")
+                                    .plozzPageActionLabel()
+                            }
+                            .plozzPageActionButton()
+                            .accessibilityIdentifier("frameplay-skip-source-setup")
+                            FramePlaySampleButton()
+                        }
                         providerList
                         receiveButton
                         Spacer(minLength: 32)
@@ -45,17 +57,15 @@ struct PlozziOSOnboardingView: View {
     }
 
     private var header: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             Image("PlozzLogo")
                 .resizable().scaledToFit()
                 .frame(width: 88, height: 88)
-            Image("PlozzWordmark")
-                .resizable().scaledToFit()
-                .frame(height: 38)
+            Text("FramePlay")
+                .font(.system(size: 36, weight: .bold, design: .default))
+                .tracking(-1.4)
                 .foregroundStyle(palette.primaryText)
-            Text("Free forever and open source.")
-                .font(.subheadline)
-                .foregroundStyle(palette.secondaryText)
+                .accessibilityAddTraits(.isHeader)
         }
     }
 

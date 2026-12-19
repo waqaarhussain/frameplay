@@ -1213,6 +1213,20 @@ final class PlozziOSAppModel {
         return appAdmission.enterStandalonePlayback(isAvailable: Self.isStandalonePlaybackAvailable)
     }
 
+    /// Enter the empty local library without creating a provider or Live TV intent.
+    @discardableResult
+    func enterFramePlayWithoutSources() -> Bool {
+        guard accounts.isEmpty, !managementRequiresParentalPIN, !activeProfileNeedsUnlock,
+              !mustChooseProfile, pendingLibrarySelection == nil,
+              plexHomeUsers.pendingPlexUserSelection == nil,
+              profileOnboardingStep == nil, !isManagedServerPresentationActive else { return false }
+        guard appAdmission.recordStandaloneChoice(isAvailable: Self.isStandalonePlaybackAvailable) else { return false }
+        if !profiles.firstRunProfileSetupComplete {
+            finishFirstRunThemeSelection()
+        }
+        return true
+    }
+
     var crashReportContext: CrashReportContext {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "Unknown"

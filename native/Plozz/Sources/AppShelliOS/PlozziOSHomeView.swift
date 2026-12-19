@@ -110,7 +110,6 @@ struct PlozziOSHomeEmptyState: View {
                         Image("PlozzLogo")
                             .renderingMode(.original)
                             .resizable()
-                            .interpolation(.none)
                             .scaledToFit()
                             .frame(width: 64, height: 64)
                             .accessibilityHidden(true)
@@ -138,6 +137,9 @@ struct PlozziOSHomeEmptyState: View {
                             }
                             .plozzPageActionButton()
                             .accessibilityIdentifier("home-add-source")
+                            if !hasAccounts {
+                                FramePlaySampleButton()
+                            }
                             if let onReceiveSetup {
                                 Button(action: onReceiveSetup) {
                                     Text("Set Up from Another Device")
