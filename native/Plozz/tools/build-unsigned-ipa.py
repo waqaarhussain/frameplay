@@ -282,6 +282,11 @@ def build(platform, root, env, fds):
     app = payload / app_path.name
     run(["ditto", str(app_path), str(app)])
     receipt = verify_and_unsign(app, platform, run)
+    # A vendor framework can be executable but read-only (0555). Re-signers
+    # must be able to rewrite it, including after extracting on Windows.
+    for path in app.rglob('*'):
+        if not path.is_symlink() and path.is_file():
+            path.chmod(path.stat().st_mode | 0o200)
     ipa = evidence / f"FramePlay-{platform}-unsigned.ipa"
     run(["ditto", "-c", "-k", "--norsrc", "--keepParent", str(payload), str(ipa)])
     with zipfile.ZipFile(ipa) as archive:
@@ -290,6 +295,10 @@ def build(platform, root, env, fds):
             for name in archive.namelist()
         ):
             raise ValueError("Invalid IPA archive layout or checksum")
+        for entry in archive.infolist():
+            mode = entry.external_attr >> 16
+            if (mode & 0o170000) == 0o100000 and not (mode & 0o200):
+                raise ValueError(f"Read-only IPA member cannot be re-signed: {entry.filename}")
         packaged_info = plistlib.loads(archive.read(f"Payload/{app.name}/Info.plist"))
         verify_info(packaged_info, platform)
         verify_playback_info(packaged_info, platform)

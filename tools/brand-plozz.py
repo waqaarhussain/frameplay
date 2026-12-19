@@ -47,6 +47,9 @@ replace('tools/build-unsigned-ipa.py', 'com.thatcube.Plozz.selfbuild', 'com.waqa
 replace('tools/build-unsigned-ipa.py', '" Self-build"', '""')
 replace('tools/build-unsigned-ipa.py', '_plozz-self._tcp', '_frameplay._tcp')
 replace('tools/build-unsigned-ipa.py', 'plozz-selfbuild', 'frameplay')
+replace('tools/build-unsigned-ipa.py', "    receipt = verify_and_unsign(app, platform, run)\n    ipa = evidence /", "    receipt = verify_and_unsign(app, platform, run)\n    # A vendor framework can be executable but read-only (0555). Re-signers\n    # must be able to rewrite it, including after extracting on Windows.\n    for path in app.rglob('*'):\n        if not path.is_symlink() and path.is_file():\n            path.chmod(path.stat().st_mode | 0o200)\n    ipa = evidence /", 1)
+if 'Read-only IPA member cannot be re-signed:' not in (root / 'tools/build-unsigned-ipa.py').read_text():
+    replace('tools/build-unsigned-ipa.py', "        packaged_info = plistlib.loads(archive.read(f\"Payload/{app.name}/Info.plist\"))", "        for entry in archive.infolist():\n            mode = entry.external_attr >> 16\n            if (mode & 0o170000) == 0o100000 and not (mode & 0o200):\n                raise ValueError(f\"Read-only IPA member cannot be re-signed: {entry.filename}\")\n        packaged_info = plistlib.loads(archive.read(f\"Payload/{app.name}/Info.plist\"))", 1)
 replace('tools/build-unsigned-ipa.py', 'f"Plozz-{platform}-unsigned.ipa"', 'f"FramePlay-{platform}-unsigned.ipa"')
 replace('tools/tests/test_unsigned_ipa.py', 'com.thatcube.Plozz', 'com.waqaarhussain.FramePlay')
 replace('tools/tests/test_unsigned_ipa.py', 'Plozz-ios-unsigned.ipa', 'FramePlay-ios-unsigned.ipa')
