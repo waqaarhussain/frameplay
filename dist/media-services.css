@@ -1,0 +1,28 @@
+/* Supplemental FramePlay service dialogs; the original cinema theme and player are unchanged. */
+#player .screen{touch-action:none}
+.playback-prompts{display:flex;justify-content:flex-end;gap:10px;margin:0 0 12px}
+.playback-prompts:has(> :not([hidden])){min-height:40px}
+.playback-prompts button{padding:9px 16px}
+#boost-indicator{position:absolute;top:100px;left:50%;transform:translateX(-50%);z-index:7;padding:9px 18px;border-radius:999px;background:#181c20e8;color:white;font-weight:700}
+#player-failure{position:absolute;inset:0;z-index:9;display:grid;place-items:center;background:#0009;padding:20px}
+#player-failure>div{display:grid;gap:14px;padding:22px;max-width:480px;background:var(--surface);border:1px solid var(--line);border-radius:18px}
+#player [hidden]{display:none!important}
+.service-dialog{width:min(660px,calc(100% - 30px));max-height:90dvh;padding:20px;background:var(--surface);border:1px solid var(--line);color:var(--ink);border-radius:20px;overflow:auto}
+.service-dialog .dialog-head{position:sticky;top:-20px;background:var(--surface);z-index:2;padding:8px 0}
+.service-dialog-body{display:grid;gap:14px;min-width:0}
+.service-dialog-body .shelf{padding:0}
+.service-dialog-body .grid{grid-auto-columns:140px}
+.service-dialog-body .service-source-list{display:grid;gap:10px}
+.service-source-card,.service-download-row{display:grid;gap:12px;border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--raised);overflow-wrap:anywhere}
+.service-source-actions{display:flex;flex-wrap:wrap;gap:8px}
+.service-source-actions button{flex:1;min-width:90px}
+.service-page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+.service-download-row{margin:0 0 12px}
+.service-download-row progress{width:100%;accent-color:var(--accent)}
+.service-catalog-poster{width:min(160px,45%);border-radius:10px;aspect-ratio:2/3;object-fit:cover}
+.service-episode{display:flex;align-items:center;gap:10px;text-align:left;padding:12px;justify-content:space-between}.service-episode img{width:90px;aspect-ratio:16/9;object-fit:cover;border-radius:8px}.service-episode span{flex:1}
+.service-dialog .cast-rail{display:flex;overflow:auto;gap:12px}
+.service-dialog .cast-person{min-width:128px;max-width:128px;display:grid;justify-items:center;text-align:center;gap:6px}
+.service-dialog .cast-avatar{width:64px;height:64px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--raised);position:relative}
+.service-dialog .cast-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+@media(max-width:600px){.service-dialog{width:100%;max-width:none;margin:auto 0 0;max-height:calc(90dvh - env(safe-area-inset-bottom));border-radius:20px 20px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}.service-dialog-body{padding-bottom:7px}}

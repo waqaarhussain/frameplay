@@ -46,9 +46,10 @@ struct SettingsAboutSection: View {
                             .buttonStyle(.bordered)
                         }
                     }
-                    Text(verbatim: "FramePlay. Based on Plozz by Brandon Moore and contributors. GPLv3 with App Store Exception.")
+                    Text(verbatim: "FramePlay • Open-source media player. GPLv3 with App Store Exception. Copyright Brandon Moore and contributors.")
                         .settingsHelperText()
                         .fixedSize(horizontal: false, vertical: true)
+                    Link("Open-source licences and credits", destination: URL(string: "https://github.com/waqaarhussain/frameplay/blob/main/NATIVE.md")!)
                     PrivacyPolicyLink()
                         .buttonStyle(.bordered)
                 }
@@ -111,10 +112,11 @@ struct SettingsAboutSection: View {
                         .buttonStyle(SettingsFocusButtonStyle())
                     }
 
-                    Text(verbatim: "FramePlay. Based on Plozz by Brandon Moore and contributors. GPLv3 with App Store Exception.")
+                    Text(verbatim: "FramePlay • Open-source media player. GPLv3 with App Store Exception. Copyright Brandon Moore and contributors.")
                         .font(.callout)
                         .plozzForeground(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    Link("Open-source licences and credits", destination: URL(string: "https://github.com/waqaarhussain/frameplay/blob/main/NATIVE.md")!)
                     PrivacyPolicyLink()
                         .buttonStyle(.bordered)
                 }

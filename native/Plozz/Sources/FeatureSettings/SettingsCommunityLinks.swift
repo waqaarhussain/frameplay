@@ -40,7 +40,6 @@ public struct SettingsCommunityLinks: View {
 
     @ViewBuilder
     private var codes: some View {
-        SettingsCommunityCard.discord(compact: compact)
         SettingsCommunityCard(
             brand: .github,
             caption: "Source code and issues",
@@ -63,7 +62,7 @@ struct SettingsCommunityCard: View {
             brand: .discord,
             caption: caption,
             url: AppLinks.discord.absoluteString,
-            accessibilityLabel: "Scan to join the Plozz Discord community",
+            accessibilityLabel: "Scan to view project support",
             compact: compact
         )
     }

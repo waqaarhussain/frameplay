@@ -1,10 +1,10 @@
 # FramePlay feature catalogue
 
-Earlier FramePlay web layout restored. Newer settings, watchlist, appearance and subtitle controls retained. Complete imported native Plozz source remains intact.
+Earlier FramePlay web layout restored. Newer settings, watchlist, appearance and subtitle controls retained. Native player source remains intact.
 
-These are 180 catalogue entries, not 180 verified native features.
+The catalogue contains scope-labelled entries, not a count of verified native features.
 
-Web player means implemented browser capability, subject to browser and source support. Native source means retained code requiring device verification. Apple setup and Service setup require FramePlay registrations, configuration and testing. iCloud is disabled in the unsigned build. Media files and downloads are not synced by Plozz iCloud. Live TV is experimental.
+Web player means implemented browser capability, subject to browser and source support. Native source means retained code requiring device verification. Apple setup and Service setup require FramePlay registrations, configuration and testing. iCloud is disabled in the unsigned build. Media files and downloads are not synced by iCloud. Live TV is experimental.
 
 ## Web playback
 
@@ -271,3 +271,14 @@ Browser checks covered HLS and MP4 playback, queue reordering and automatic adva
 - Chapter navigation for catalogues containing chapter timestamps; browser AirPlay picker when supported.
 - Library export and merge of media, watchlist, collections and watch progress. Network source reconnection remains manual.
 - Existing 4K-first playback, adaptive HLS, video stats, subtitles, queue, gestures, fullscreen, PiP, repeat and sleep timer retained.
+
+## FramePlay media services (web build 12)
+
+- Hold for 2× playback; left/right brightness and volume gestures (browser limits apply).
+- Direct HTTPS stream selection and user-configured add-on manifests.
+- IntroDB intro/recap prompts when matching timings are available; SubDL with personal API key.
+- TMDB catalogue, cast, episode and related-title metadata with personal key.
+- Offline direct-video downloads, browser storage permitting; HLS downloads are not included.
+- Open compatible links in VLC or Infuse; choose a preferred player.
+
+These new service adapters are web-only; native service equivalents are documented separately. Live integrations require provider keys, supported media and device testing.

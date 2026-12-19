@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply the narrowly scoped FramePlay overlay to the pinned Plozz source."""
+"""Apply the FramePlay identity overlay to the pinned native source."""
 from pathlib import Path
 import re
 import plistlib
@@ -103,9 +103,29 @@ permission_catalog = root / 'App/Resources/InfoPlist.xcstrings'
 permission_catalog.write_text(re.sub(r'\bPlozz\b', 'FramePlay', permission_catalog.read_text()))
 # Preserve all original licence, attribution, copyright files.
 about = 'Sources/FeatureSettings/SettingsAboutSection.swift'
-replace(about,
-        'Text("Bring all of your media together into one unified experience. Free forever and open source.")',
-        'Text(verbatim: "FramePlay. Based on Plozz by Brandon Moore and contributors. GPLv3 with App Store Exception.")', 2)
+# Keep attribution and licensing accessible without introducing a second brand on the app's About screen.
+about_target = root / about
+about_content = about_target.read_text()
+old_about = 'Text("Bring all of your media together into one unified experience. Free forever and open source.")'
+previous_about = 'Text(verbatim: "FramePlay. Based on Plozz by Brandon Moore and contributors. GPLv3 with App Store Exception.")'
+frameplay_about = 'Text(verbatim: "FramePlay • Open-source media player. GPLv3 with App Store Exception. Copyright Brandon Moore and contributors.")'
+for old in (old_about, previous_about):
+    about_content = about_content.replace(old, frameplay_about)
+if about_content.count(frameplay_about) != 2:
+    raise SystemExit("Unexpected About identity")
+# Link the complete notices in both About layouts.
+notice = 'Link("Open-source licences and credits", destination: URL(string: "https://github.com/waqaarhussain/frameplay/blob/main/NATIVE.md")!)'
+if notice not in about_content:
+    about_content = about_content.replace('PrivacyPolicyLink()', notice + '\n                        PrivacyPolicyLink()')
+about_target.write_text(about_content)
+# Do not send users to the upstream app's community as if it were our own.
+community = root / 'Sources/FeatureSettings/SettingsCommunityLinks.swift'
+community_content = community.read_text()
+community_content = community_content.replace('        SettingsCommunityCard.discord(compact: compact)\n', '')
+community_content = community_content.replace('Scan to join the Plozz Discord community', 'Scan to view project support')
+community.write_text(community_content)
+links = root / 'Sources/CoreModels/AppLinks.swift'
+links.write_text(links.read_text().replace('https://plozz.app/discord', 'https://github.com/waqaarhussain/frameplay/issues'))
 # XML comments containing the upstream command flag have invalid double
 # hyphens. The isolated entitlement dictionaries are intentionally empty.
 for entitlement in ('App/Resources/Plozz.branded.entitlements',

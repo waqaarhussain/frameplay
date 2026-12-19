@@ -4,7 +4,7 @@
 
 The repository is now `waqaarhussain/frameplay`. The hosted web address stays the same so installed copies and browser-local libraries keep their existing origin. Both rollback branches below remain available.
 
-The native iPhone, iPad and Apple TV player uses the complete Plozz Swift app in `native/Plozz`, with FramePlay branding. See [native setup, licences and build status](NATIVE.md). The native app connects directly to network shares and local files.
+The native iPhone, iPad and Apple TV player uses the complete native Swift player with FramePlay branding. See [native setup, licences and build status](NATIVE.md). The native app connects directly to network shares and local files.
 
 FramePlay is an iPhone-first media player. This repository contains its installable web playback test. Open the hosted app in Safari, then use Share → Add to Home Screen.
 
@@ -118,7 +118,7 @@ The current UI uses charcoal and teal, a split continue-watching view, artwork-l
 
 ## FramePlay layout restored, web build 7
 
-The earlier charcoal-and-teal web layout is restored while keeping the newer settings, watchlist, appearance and subtitle controls. New controls include a session queue, automatic queue advance, queue reordering, sleep timer, A–B repeat, picture sizing and optional browser Media Session controls. The searchable Settings → Features catalogue has 180 scope-labelled entries. See [the full feature list](FEATURES.md) and [native setup and verification limits](FEATURE_PARITY.md). All existing native source remains intact.
+The earlier charcoal-and-teal web layout is restored while keeping the newer settings, watchlist, appearance and subtitle controls. New controls include a session queue, automatic queue advance, queue reordering, sleep timer, A–B repeat, picture sizing and optional browser Media Session controls. The searchable Settings → Features catalogue has scope-labelled entries. See [the full feature list](FEATURES.md) and [native setup and verification limits](FEATURE_PARITY.md). All existing native source remains intact.
 
 ### Web build 11: Cinema library
 
@@ -127,3 +127,7 @@ A film-first PWA with responsive showcase artwork, horizontal shelves, continue 
 In Settings > Library, enter your personal MDBList key. It remains in local browser storage and is not exported; title searches and IMDb matches are requested directly from MDBList using its legacy API. Check browser CORS and your key/limits. Returned metadata is attributed; cached responses are not refreshed for 48 hours. Cast is displayed if supplied by source metadata, a provider response or manual entry; this build does not promise that MDBList returns cast or photos for all titles. Source catalogues may include genres, cast (name, role, HTTPS photo), runtime, certification, rating, chapter timestamps (seconds), year, and HTTPS artwork. External provider lookup must be confirmed before applying.
 
 Local video imports are session-only. Remote media uses HTTPS CORS-enabled streams/catalogues. AirPlay is exposed when the browser offers a native playback picker. Native FTP, SMB, SFTP, iCloud and device verification remain separate from the PWA. Nothing requires a media server on the hosting service. You can roll back the web source using the GitHub branch `rollback-web-build-10`; the last published site was version 11 before this update.
+
+## Web build 12: FramePlay media services
+
+The original FramePlay interface and highest-first playback remain intact. Settings add gestures, TMDB, SubDL, IntroDB, configurable HTTPS add-on manifests, offline direct-video downloads and external player selection. The web integrations require provider keys, supported media and CORS. Offline downloads are limited to direct files up to 512 MiB per download, subject to available browser storage. These provider-specific browser adapters are not implemented in the native build. Native playback and existing settings remain intact.

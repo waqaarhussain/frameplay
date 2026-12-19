@@ -1,5 +1,5 @@
-const cacheName = 'frameplay-app-11';
-const appFiles = ['index.html', 'style.css?v=11', 'app.js?v=11', 'cinema.css?v=11', 'catalog.js', 'artwork.js', 'library.js', 'quality.js?v=10', 'playback-info.js?v=10', 'features.js', 'manifest.webmanifest',
+const cacheName = 'frameplay-app-12';
+const appFiles = ['index.html', 'style.css?v=11', 'app.js?v=12', 'media-services.js', 'media-services.css?v=1', 'cinema.css?v=11', 'catalog.js', 'artwork.js', 'library.js', 'quality.js?v=10', 'playback-info.js?v=10', 'features.js', 'manifest.webmanifest',
   'vendor/hls-1.7.4.min.js', 'icon-192.png', 'icon-512.png', 'sample-art.jpg', 'flower-art.jpg', 'bunny-art.jpg', 'seek.jpg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(appFiles)).then(() => self.skipWaiting()));

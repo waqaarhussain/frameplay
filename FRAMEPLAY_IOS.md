@@ -1,6 +1,6 @@
 # FramePlay iPhone and iPad build
 
-FramePlay uses the full native Plozz player implementation. The hosted PWA is a separate browser build; it is not embedded in this IPA. Native Home styling uses FramePlay's charcoal surfaces, mint/teal accents, contained hero card, header and full-width phone navigation. Native providers, source management, profiles, settings and title-detail navigation remain in place.
+FramePlay uses the full native Swift player implementation. The hosted PWA is a separate browser build; it is not embedded in this IPA. Native Home styling uses FramePlay's charcoal surfaces, mint/teal accents, contained hero card, header and full-width phone navigation. Native providers, source management, profiles, settings and title-detail navigation remain in place.
 
 ## Online movie artwork and details
 
@@ -40,3 +40,7 @@ Open the [FramePlay native build workflow](https://github.com/waqaarhussain/fram
 The previous verified run [46111569160](https://github.com/waqaarhussain/frameplay/actions/runs/46111569160) passed native packaging and all ten focused simulator cases. Its artifact expired on 5 December 2026. Live-account and physical-device checks remain outstanding.
 
 For Windows signing/installation, see [Sideloadly](https://sideloadly.io/) and its [official FAQ](https://sideloadly.io/faq). Use your own Apple ID in that application. The app is not signed by this build service.
+
+## Branding and service update
+
+The app uses FramePlay throughout its user-facing identity. Mandatory open-source copyright, licences and credits remain in the source and About links. Native source and playback features remain intact. The web build includes additional browser adapters for IntroDB, SubDL and HTTPS add-ons; these are not native integrations in this build.
